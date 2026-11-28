@@ -1,0 +1,55 @@
+Untrained validation error is 5.384056373215511, agreement accuracy 0.5032352744980322
+Validation nonce agreement accuracy is 0.49853245280501635
+Training error on epoch 1 is 2.1109216363235372
+Epoch 1 took 159s
+Validation error on epoch 1 is 1.8423718240943707
+Validation agreement accuracy on epoch 1 is 0.9397305049696485
+Validation agreement accuracy (last attractor mismatched) on epoch 1 is 0.940351711026616
+Validation margin on epoch 1 is 1.5542289004078718
+Validation margin (last attractor mismatched) on epoch 1 is 1.5445079520930205
+Validation nonce agreement accuracy is 0.8732239343606164
+Training error on epoch 2 is 1.7883376164823535
+Epoch 2 took 160s
+Validation error on epoch 2 is 1.7765568779225138
+Validation agreement accuracy on epoch 2 is 0.9997331732372757
+Validation agreement accuracy (last attractor mismatched) on epoch 2 is 1.0
+Validation margin on epoch 2 is 5.939703369751343
+Validation margin (last attractor mismatched) on epoch 2 is 5.998465356717998
+Validation nonce agreement accuracy is 0.9899939963978387
+Training error on epoch 3 is 1.7729120361691189
+Epoch 3 took 160s
+Validation error on epoch 3 is 1.7701315483194866
+Validation agreement accuracy on epoch 3 is 1.0
+Validation agreement accuracy (last attractor mismatched) on epoch 3 is 1.0
+Validation margin on epoch 3 is 6.71806008307947
+Validation margin (last attractor mismatched) on epoch 3 is 6.753540222182473
+Validation nonce agreement accuracy is 0.9952971783069842
+Training error on epoch 4 is 1.7689812372252232
+Epoch 4 took 160s
+Validation error on epoch 4 is 1.7678372652872443
+Validation agreement accuracy on epoch 4 is 0.9996664665465946
+Validation agreement accuracy (last attractor mismatched) on epoch 4 is 0.9995247148288974
+Validation margin on epoch 4 is 6.918070910905919
+Validation margin (last attractor mismatched) on epoch 4 is 6.949237141772368
+Validation nonce agreement accuracy is 0.9931292108598493
+Training error on epoch 5 is 1.7659400520221056
+Epoch 5 took 160s
+Validation error on epoch 5 is 1.766689560110346
+Validation agreement accuracy on epoch 5 is 0.9997331732372757
+Validation agreement accuracy (last attractor mismatched) on epoch 5 is 1.0
+Validation margin on epoch 5 is 7.538611610977003
+Validation margin (last attractor mismatched) on epoch 5 is 7.64463189587998
+Validation nonce agreement accuracy is 0.9988326329130812
+Training error on epoch 6 is 1.7638884504956276
+Epoch 6 took 160s
+Validation error on epoch 6 is 1.7628497114722927
+Validation agreement accuracy on epoch 6 is 1.0
+Validation agreement accuracy (last attractor mismatched) on epoch 6 is 1.0
+Validation margin on epoch 6 is 7.272254417103387
+Validation margin (last attractor mismatched) on epoch 6 is 7.320908516229936
+Validation nonce agreement accuracy is 0.9989326929491028
+Test error is 1.7622925637957023
+Test agreement accuracy is 1.0
+Test agreement accuracy (last attractor mismatched) is 1.0
+Test margin is 7.2774502938253836
+Test margin (last attractor mismatched) is 7.3256802395722715
