@@ -1,0 +1,96 @@
+Old AdamW probe scripts (git HEAD 4887aa1) on seed0/GPT_1epochs.npz; AdamW probes are unseeded, so numbers vary slightly between runs
+
+######## probes/control_task.py
+
+=== Layer 0 ===
+Normal  probe: val acc=0.5744  margin=0.0981
+Control probe: val acc=0.5228  margin=0.0168
+Selectivity (normal - control): 0.0516
+
+=== Layer 1 ===
+Normal  probe: val acc=0.6922  margin=0.4661
+Control probe: val acc=0.5424  margin=0.0398
+Selectivity (normal - control): 0.1498
+
+=== Layer 2 ===
+Normal  probe: val acc=0.9686  margin=5.0436
+Control probe: val acc=0.5762  margin=0.0935
+Selectivity (normal - control): 0.3924
+
+=== Layer 3 ===
+Normal  probe: val acc=0.9973  margin=6.4490
+Control probe: val acc=0.5913  margin=0.1159
+Selectivity (normal - control): 0.4060
+
+=== Layer 4 ===
+Normal  probe: val acc=1.0000  margin=6.4032
+Control probe: val acc=0.6005  margin=0.1473
+Selectivity (normal - control): 0.3995
+
+=== Summary ===
+Layer     normalAcc  controlAcc  selectivity  normalMarg  controlMarg
+---------------------------------------------------------------------
+0            0.5744      0.5228       0.0516      0.0981       0.0168
+1            0.6922      0.5424       0.1498      0.4661       0.0398
+2            0.9686      0.5762       0.3924      5.0436       0.0935
+3            0.9973      0.5913       0.4060      6.4490       0.1159
+4            1.0000      0.6005       0.3995      6.4032       0.1473
+
+######## experiments/attractor_mismatch.py
+val split sizes: mismatch=6320  rest=8690
+
+=== Layer 0 ===
+Layer 0  mismatch acc=0.1878  rest acc=0.8558
+
+=== Layer 1 ===
+Layer 1  mismatch acc=0.4521  rest acc=0.8582
+
+=== Layer 2 ===
+Layer 2  mismatch acc=0.9653  rest acc=0.9754
+
+=== Layer 3 ===
+Layer 3  mismatch acc=0.9956  rest acc=0.9954
+
+=== Layer 4 ===
+Layer 4  mismatch acc=1.0000  rest acc=1.0000
+
+=== Summary ===
+Layer     mismatchAcc    restAcc      gap   mismatchMarg    restMarg
+--------------------------------------------------------------------
+0              0.1878     0.8558   0.6680        -0.2324      0.3190
+1              0.4521     0.8582   0.4062        -0.1089      0.8826
+2              0.9653     0.9754   0.0100         4.2892      4.9947
+3              0.9956     0.9954  -0.0002         6.0037      6.1620
+4              1.0000     1.0000   0.0000         6.5880      6.6117
+
+######## experiments/nonce.py
+val split sizes: mismatch=6320  rest=8690
+
+=== Layer 0 ===
+Layer 0  normal acc=0.5724  nonce acc=0.5658
+
+=== Layer 1 ===
+Layer 1  normal acc=0.7003  nonce acc=0.6724
+
+=== Layer 2 ===
+Layer 2  normal acc=0.9706  nonce acc=0.9565
+
+=== Layer 3 ===
+Layer 3  normal acc=0.9962  nonce acc=0.9860
+
+=== Layer 4 ===
+Layer 4  normal acc=0.9997  nonce acc=0.9929
+
+=== Summary ===
+Layer     normalAcc   nonceAcc      gap   normalMarg   nonceMarg
+----------------------------------------------------------------
+0            0.5724     0.5658   0.0066       0.1014      0.0724
+1            0.7003     0.6724   0.0278       0.4893      0.4398
+2            0.9706     0.9565   0.0141       4.4135      4.1900
+3            0.9962     0.9860   0.0102       5.9257      6.0223
+4            0.9997     0.9929   0.0068       6.7543      6.6013
+
+=== LM agreement on LM-val (valGPT_trainProbe.npz) ===
+  normal: accuracy = 0.9991  mean margin = 3.8210
+  nonce : accuracy = 0.9584  mean margin = 3.2765
+  gap   : accuracy = +0.0407  mean margin = +0.5445

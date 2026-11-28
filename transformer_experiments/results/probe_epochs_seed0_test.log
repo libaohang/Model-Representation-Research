@@ -1,0 +1,39 @@
+seeds: [0]
+val split sizes: mismatch=6320  rest=8690
+test split sizes: mismatch=6304  rest=8668
+merged 7 rows into /home/ubuntu/Model-Representation-Research/transformer_experiments/results/lm_by_epoch.csv
+seed 0 epoch 0 layer 0: normal 0.5347  mismatch 0.3299  rest 0.6837  nonce 0.5341  control 0.5184
+seed 0 epoch 0 layer 1: normal 0.5621  mismatch 0.4906  rest 0.6141  nonce 0.5672  control 0.5444
+seed 0 epoch 0 layer 2: normal 0.5773  mismatch 0.5401  rest 0.6043  nonce 0.5803  control 0.5678
+seed 0 epoch 0 layer 3: normal 0.5860  mismatch 0.5562  rest 0.6076  nonce 0.5836  control 0.5769
+seed 0 epoch 0 layer 4: normal 0.5910  mismatch 0.5596  rest 0.6138  nonce 0.5890  control 0.5834
+seed 0 epoch 1 layer 0: normal 0.5733  mismatch 0.1363  rest 0.8912  nonce 0.5771  control 0.5235
+seed 0 epoch 1 layer 1: normal 0.7006  mismatch 0.4713  rest 0.8673  nonce 0.6809  control 0.5429
+seed 0 epoch 1 layer 2: normal 0.9918  mismatch 0.9894  rest 0.9935  nonce 0.9714  control 0.5862
+seed 0 epoch 1 layer 3: normal 1.0000  mismatch 1.0000  rest 1.0000  nonce 0.9895  control 0.6004
+seed 0 epoch 1 layer 4: normal 0.9998  mismatch 0.9997  rest 0.9999  nonce 0.9958  control 0.6088
+seed 0 epoch 2 layer 0: normal 0.5665  mismatch 0.1543  rest 0.8663  nonce 0.5794  control 0.5238
+seed 0 epoch 2 layer 1: normal 0.6684  mismatch 0.4045  rest 0.8604  nonce 0.6544  control 0.5474
+seed 0 epoch 2 layer 2: normal 0.9950  mismatch 0.9906  rest 0.9982  nonce 0.9742  control 0.5926
+seed 0 epoch 2 layer 3: normal 0.9999  mismatch 1.0000  rest 0.9999  nonce 0.9952  control 0.5985
+seed 0 epoch 2 layer 4: normal 1.0000  mismatch 1.0000  rest 1.0000  nonce 0.9976  control 0.6061
+seed 0 epoch 3 layer 0: normal 0.5769  mismatch 0.1458  rest 0.8905  nonce 0.5789  control 0.5236
+seed 0 epoch 3 layer 1: normal 0.6769  mismatch 0.3856  rest 0.8888  nonce 0.6576  control 0.5439
+seed 0 epoch 3 layer 2: normal 0.9920  mismatch 0.9884  rest 0.9946  nonce 0.9782  control 0.5920
+seed 0 epoch 3 layer 3: normal 1.0000  mismatch 1.0000  rest 1.0000  nonce 0.9989  control 0.5960
+seed 0 epoch 3 layer 4: normal 0.9999  mismatch 1.0000  rest 0.9999  nonce 0.9993  control 0.6044
+seed 0 epoch 4 layer 0: normal 0.5733  mismatch 0.0389  rest 0.9619  nonce 0.5794  control 0.5225
+seed 0 epoch 4 layer 1: normal 0.6599  mismatch 0.4185  rest 0.8355  nonce 0.6455  control 0.5437
+seed 0 epoch 4 layer 2: normal 0.9898  mismatch 0.9814  rest 0.9960  nonce 0.9779  control 0.5998
+seed 0 epoch 4 layer 3: normal 1.0000  mismatch 1.0000  rest 1.0000  nonce 0.9989  control 0.5984
+seed 0 epoch 4 layer 4: normal 1.0000  mismatch 1.0000  rest 1.0000  nonce 0.9990  control 0.6092
+seed 0 epoch 5 layer 0: normal 0.5762  mismatch 0.0817  rest 0.9359  nonce 0.5789  control 0.5221
+seed 0 epoch 5 layer 1: normal 0.6401  mismatch 0.3853  rest 0.8253  nonce 0.6506  control 0.5405
+seed 0 epoch 5 layer 2: normal 0.9881  mismatch 0.9794  rest 0.9945  nonce 0.9772  control 0.5968
+seed 0 epoch 5 layer 3: normal 0.9999  mismatch 1.0000  rest 0.9999  nonce 0.9987  control 0.5960
+seed 0 epoch 5 layer 4: normal 1.0000  mismatch 1.0000  rest 1.0000  nonce 0.9991  control 0.6087
+seed 0 epoch 6 layer 0: normal 0.5713  mismatch 0.0765  rest 0.9311  nonce 0.5785  control 0.5216
+seed 0 epoch 6 layer 1: normal 0.6368  mismatch 0.4066  rest 0.8042  nonce 0.6424  control 0.5448
+seed 0 epoch 6 layer 2: normal 0.9871  mismatch 0.9805  rest 0.9919  nonce 0.9796  control 0.6005
+seed 0 epoch 6 layer 3: normal 1.0000  mismatch 1.0000  rest 1.0000  nonce 0.9995  control 0.6037
+seed 0 epoch 6 layer 4: normal 1.0000  mismatch 1.0000  rest 1.0000  nonce 0.9993  control 0.6106

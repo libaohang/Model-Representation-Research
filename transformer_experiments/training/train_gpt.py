@@ -7,6 +7,9 @@ sys.path.insert(0, str(ROOT))
 # The model files import each other by bare name (`from Layer import Layer`), so their folder must be on the path too
 sys.path.insert(0, str(ROOT / "tranformer_model"))
 
+import argparse
+import csv
+
 import numpy as np
 from GPT import GPT
 from Train import trainNetwork
@@ -15,6 +18,18 @@ from Loss import crossEntropyLoss
 from Optimizer import AdamW
 from dataset.sample import load_npz
 from dataset import generate
+from probes.make_control import MODEL_DIR, loadCube
+from experiments.make_data import NONCE_SEEDS, buildNonceData, lmAgreement
+
+RESULTS_DIR = ROOT / "results"
+LM_COLUMNS = ["seed", "epoch", "trainLoss", "valLoss", "agreementAcc", "mismatchAgreementAcc", "margin", "mismatchMargin",
+              "nonceAgreementAcc", "nonceMargin"]
+
+parser = argparse.ArgumentParser()
+# the GPT seed sets the initialization and the data order; the data split itself is fixed (seed=1 in make_dataset.py)
+parser.add_argument("--seed", type=int, required=True)
+parser.add_argument("--epochs", type=int, default=6)
+args = parser.parse_args()
 
 
 VOCAB = ["<pad>", "<bos>", "<eos>"] + generate.VOCABULARY
@@ -77,15 +92,44 @@ if(small):
     valData = {key: arr[valKeep] for key, arr in valData.items()}
     print(f"Training on {len(trainData['tokens'])} sentences, validating on {len(valData['tokens'])}")
 
+# Embedding.py, LinearLayer.py and the shuffle in Train.py all draw from numpy's global generator
+np.random.seed(args.seed)
 model = GPT(vocabSize=len(VOCAB), contextLen=16, modelDim=32, numHeads=4, numLayers=4)
 
 optimizer = AdamW(model, lr=0.001, weightDecay=0.001)
 
-# Weights go to transformer_experiments/model/, created if missing
-modelDir = ROOT / "model/model_32dim_4heads"
-modelDir.mkdir(exist_ok=True)
+# Weights go to transformer_experiments/models/model_32dim_4heads/seed<s>/, created if missing
+modelDir = MODEL_DIR / f"seed{args.seed}"
+modelDir.mkdir(parents=True, exist_ok=True)
 
-model = trainNetwork(model, crossEntropyLoss, optimizer, trainData["tokens"], padId, valData, epochs = 6, batchSize = 100, saveDir=modelDir)
+# nonce version of the LM validation set (valGPT_trainProbe), the same sentences the nonce probe trains on
+nonceValData = buildNonceData(loadCube("TRAIN"), NONCE_SEEDS["TRAIN"])
+
+
+def nonceAgreement(network):
+    accuracy, margin = lmAgreement(network, nonceValData)
+    print(f"Validation nonce agreement accuracy is {accuracy}")
+    return {"nonceAgreementAcc": accuracy, "nonceMargin": margin}
+
+
+# epoch 0: the untrained network, saved and scored before the first step; it is the probes' random-weights baseline
+np.savez(modelDir / "GPT_0epochs.npz", *[arr for (arr, name) in model.parameters()])
+valLoss, agreementAcc, lastMismatchAcc, margin, lastMismatchMargin = testNetwork(model, valData, crossEntropyLoss, padId, batchSize = 100)
+print(f"Untrained validation error is {valLoss}, agreement accuracy {agreementAcc}")
+history = [{"epoch": 0, "trainLoss": float("nan"), "valLoss": valLoss, "agreementAcc": agreementAcc,
+            "mismatchAgreementAcc": lastMismatchAcc, "margin": margin, "mismatchMargin": lastMismatchMargin,
+            **nonceAgreement(model)}]
+
+model, trained = trainNetwork(model, crossEntropyLoss, optimizer, trainData["tokens"], padId, valData, epochs = args.epochs,
+                              batchSize = 100, saveDir=modelDir, extraEval=nonceAgreement)
+history += trained
+
+# one file per seed, so several seeds can train at once; probe_epochs.py merges them into lm_by_epoch.csv
+RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+with open(RESULTS_DIR / f"lm_by_epoch_seed{args.seed}.csv", "w", newline="") as file:
+    writer = csv.DictWriter(file, fieldnames=LM_COLUMNS)
+    writer.writeheader()
+    writer.writerows({"seed": args.seed, **row} for row in history)
 
 params = [arr for (arr, name) in model.parameters()]
 np.savez(modelDir / "GPT_final.npz", *params)

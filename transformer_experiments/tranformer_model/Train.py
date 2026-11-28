@@ -1,3 +1,5 @@
+import time
+
 import numpy as np
 from Test import testNetwork
 
@@ -5,10 +7,15 @@ from Test import testNetwork
 # valData : held-out data evaluated at the end of every epoch; dict of aligned arrays from buildDataset in train_gpt.py
 #           (tokens in the same format as sequences, plus the main verb's position and correct/incorrect forms)
 # saveDir : existing folder to save the weights to after every epoch; None skips saving
-def trainNetwork(network, loss, optimizer, sequences, padId, valData, epochs = 5, batchSize = 100, lrDecayStart=10, saveDir=None):
+# extraEval : optional function of the network returning a dict of further metrics, run after every epoch
+# Returns one dict of validation metrics per epoch (epoch 1 first)
+def trainNetwork(network, loss, optimizer, sequences, padId, valData, epochs = 5, batchSize = 100, lrDecayStart=10, saveDir=None,
+                 extraEval=None):
     sampleSize = sequences.shape[0]
+    history = []
     
     for epoch in range(epochs):
+        t0 = time.time()
         epochLoss = 0.0
         numBatches = 0
 
@@ -40,9 +47,8 @@ def trainNetwork(network, loss, optimizer, sequences, padId, valData, epochs = 5
             optimizer.lrDecay()
         epochLoss /= numBatches
 
-        #dt = time.time() - t0
-        #print(f"1 epoch took {dt:.2f}s")
         print(f"Training error on epoch {1 + epoch} is {epochLoss}")
+        print(f"Epoch {1 + epoch} took {time.time() - t0:.0f}s")
 
         valLoss, agreementAcc, lastMismatchAcc, margin, lastMismatchMargin = testNetwork(network, valData, loss, padId, batchSize)
         print(f"Validation error on epoch {1 + epoch} is {valLoss}")
@@ -55,5 +61,10 @@ def trainNetwork(network, loss, optimizer, sequences, padId, valData, epochs = 5
             params = [arr for (arr, name) in network.parameters()]
             np.savez(f"{saveDir}/GPT_{1 + epoch}epochs.npz", *params)
 
+        metrics = {"epoch": 1 + epoch, "trainLoss": float(epochLoss), "valLoss": valLoss, "agreementAcc": agreementAcc,
+                   "mismatchAgreementAcc": lastMismatchAcc, "margin": margin, "mismatchMargin": lastMismatchMargin}
+        if extraEval is not None:
+            metrics.update(extraEval(network))
+        history.append(metrics)
 
-    return network
+    return network, history

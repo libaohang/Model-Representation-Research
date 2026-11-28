@@ -6,78 +6,22 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tranformer_model"))
 
 import random
+from functools import cache
 
 import numpy as np
-from dataset.sample import load_npz
 from probes.make_control import (
-    VOCAB,
     wordIdx,
     NUMBER_TO_LABEL,
-    makeHiddenStates,
-    gatherPreVerbState,
-    model,
+    PROBE_SPLITS,
+    loadCube,
+    loadData,
+    checkDataset,
+    standardizedProbeData,
 )
-from dataset import generate
 from dataset.generate import make_nonce
 
-
-trainCube = load_npz(ROOT / "data/valGPT_trainProbe.npz")
-valCube = load_npz(ROOT / "data/valProbe.npz")
-
-
-# Same as probes.make_control.buildDataset but also tracks last_attractor_mismatch
-# per row so val rows can be split into "mismatch" (True) vs "rest" (False/None).
-def buildDataset(cube):
-    tokens, subjectPosition, verbPosition, subjectNumber = [], [], [], []
-    subjectTokenId, lastAttractorMismatch = [], []
-    verbCorrectId, verbIncorrectId = [], []
-    for idx in np.argwhere(cube["cell_valid"]):
-        cell = tuple(idx)
-        for k in range(len(cube["tokens"][cell])):
-            slot = cell + (k,)
-            sentence = cube["tokens"][slot]
-            assert 14 - len(sentence) >= 0
-            padding = ["<pad>"] * (14 - len(sentence))
-            padded = ["<bos>"] + sentence + ["<eos>"] + padding
-            tokens.append([wordIdx[word] for word in padded])
-
-            subjPos = int(cube["subject_position"][slot]) + 1
-            verbPos = int(cube["verb_position"][slot]) + 1
-            subjectPosition.append(subjPos)
-            verbPosition.append(verbPos)
-            subjectNumber.append(NUMBER_TO_LABEL[cube["subject_number"][slot]])
-            subjectTokenId.append(wordIdx[padded[subjPos]])
-            lastAttractorMismatch.append(cube["last_attractor_mismatch"][slot] is True)
-            verbCorrectId.append(wordIdx[cube["verb_correct"][slot]])
-            verbIncorrectId.append(wordIdx[cube["verb_incorrect"][slot]])
-
-    data = {
-        "tokens": np.array(tokens),
-        "subjectPosition": np.array(subjectPosition),
-        "verbPosition": np.array(verbPosition),
-        "subjectNumber": np.array(subjectNumber),
-        "subjectTokenId": np.array(subjectTokenId),
-        "lastAttractorMismatch": np.array(lastAttractorMismatch, dtype=bool),
-        "verbCorrectId": np.array(verbCorrectId),
-        "verbIncorrectId": np.array(verbIncorrectId),
-    }
-    rows = np.arange(len(data["tokens"]))
-    assert np.all(data["tokens"][rows, data["subjectPosition"]] == data["subjectTokenId"])
-    for tokenId in np.unique(data["subjectTokenId"]):
-        assert VOCAB[tokenId] in generate.NOUN_BY_FORM
-    verbTokens = data["tokens"][rows, data["verbPosition"]]
-    assert np.all(verbTokens >= 3), "verb position landed on a special token"
-    return data
-
-
-trainData = buildDataset(trainCube)
-valData = buildDataset(valCube)
-
-valMismatchMask = valData["lastAttractorMismatch"]
-valRestMask = ~valMismatchMask
-
-print(f"val split sizes: mismatch={int(valMismatchMask.sum())}  rest={int(valRestMask.sum())}")
-assert valMismatchMask.sum() > 0 and valRestMask.sum() > 0
+# one make_nonce seed per probe split, so the three nonce sets draw different nonce words
+NONCE_SEEDS = {"TRAIN": 0, "VAL": 1, "TEST": 2}
 
 
 # Mirror of buildDataset that calls make_nonce on each record before padding.
@@ -136,73 +80,76 @@ def buildNonceData(cube, seed):
         "verbCorrectId": np.array(verbCorrectId),
         "verbIncorrectId": np.array(verbIncorrectId),
     }
-    rows = np.arange(len(data["tokens"]))
-    assert np.all(data["tokens"][rows, data["subjectPosition"]] == data["subjectTokenId"])
-    for tokenId in np.unique(data["subjectTokenId"]):
-        assert VOCAB[tokenId] in generate.NOUN_BY_FORM
-    verbTokens = data["tokens"][rows, data["verbPosition"]]
-    assert np.all(verbTokens >= 3), "verb position landed on a special token"
+    checkDataset(data)
     return data
 
 
-nonceTrainData = buildNonceData(trainCube, seed=0)
-nonceValData = buildNonceData(valCube, seed=1)
-
-# make_nonce preserves all structural fields, so these should match row-for-row.
-for _key in ("subjectNumber", "subjectPosition", "verbPosition", "lastAttractorMismatch"):
-    assert np.array_equal(nonceTrainData[_key], trainData[_key])
-    assert np.array_equal(nonceValData[_key], valData[_key])
-
-
-# Build the probe dataset at a chosen depth of the model. Trains on all rows,
-# but returns the val set split into last-attractor-mismatch vs rest.
-def makeProbeData(model, layer, batchSize=100):
-    trainHidden = makeHiddenStates(model, trainData["tokens"], probeLayer=layer, batchSize=batchSize)
-    valHidden = makeHiddenStates(model, valData["tokens"], probeLayer=layer, batchSize=batchSize)
-
-    trainX = gatherPreVerbState(trainHidden, trainData["verbPosition"])
-    valX = gatherPreVerbState(valHidden, valData["verbPosition"])
-
-    featureMean = trainX.mean(axis=0)
-    featureStd = np.maximum(trainX.std(axis=0), 1e-6)
-    trainX = ((trainX - featureMean) / featureStd).astype(np.float32)
-    valX = ((valX - featureMean) / featureStd).astype(np.float32)
-
-    valY = valData["subjectNumber"]
-
-    return {
-        "PROBE_TRAIN_X": trainX,
-        "PROBE_TRAIN_Y": trainData["subjectNumber"],
-        "PROBE_VAL_X": valX,
-        "PROBE_VAL_Y": valY,
-        "PROBE_VAL_X_MISMATCH": valX[valMismatchMask],
-        "PROBE_VAL_Y_MISMATCH": valY[valMismatchMask],
-        "PROBE_VAL_X_REST": valX[valRestMask],
-        "PROBE_VAL_Y_REST": valY[valRestMask],
-        "featureMean": featureMean,
-        "featureStd": featureStd,
-    }
+# nonce versions of probe train, val and test, built once per process. Probe train is also the LM's
+# validation set (valGPT_trainProbe), so its nonce version doubles as the LM's nonce agreement set
+@cache
+def loadNonceData():
+    datasets = loadData()
+    nonce = {split: buildNonceData(loadCube(split), NONCE_SEEDS[split]) for split in PROBE_SPLITS}
+    # make_nonce preserves all structural fields, so these should match row-for-row.
+    for split in PROBE_SPLITS:
+        for key in ("subjectNumber", "subjectPosition", "verbPosition", "lastAttractorMismatch"):
+            assert np.array_equal(nonce[split][key], datasets[split][key])
+    return nonce
 
 
-# Parallel to makeProbeData but trains on nonce train and evaluates on nonce val.
-# Standardization uses nonce-train statistics so train and val share one transform.
-def makeNonceProbeData(model, layer, batchSize=100):
-    trainHidden = makeHiddenStates(model, nonceTrainData["tokens"], probeLayer=layer, batchSize=batchSize)
-    valHidden = makeHiddenStates(model, nonceValData["tokens"], probeLayer=layer, batchSize=batchSize)
+def mismatchMask(split):
+    mask = loadData()[split]["lastAttractorMismatch"]
+    assert mask.sum() > 0 and (~mask).sum() > 0
+    return mask
 
-    trainX = gatherPreVerbState(trainHidden, nonceTrainData["verbPosition"])
-    valX = gatherPreVerbState(valHidden, nonceValData["verbPosition"])
 
-    featureMean = trainX.mean(axis=0)
-    featureStd = np.maximum(trainX.std(axis=0), 1e-6)
-    trainX = ((trainX - featureMean) / featureStd).astype(np.float32)
-    valX = ((valX - featureMean) / featureStd).astype(np.float32)
+def printSplitSizes():
+    for split in ("VAL", "TEST"):
+        mask = mismatchMask(split)
+        print(f"{split.lower()} split sizes: mismatch={int(mask.sum())}  rest={int((~mask).sum())}")
 
-    return {
-        "PROBE_TRAIN_X": trainX,
-        "PROBE_TRAIN_Y": nonceTrainData["subjectNumber"],
-        "PROBE_VAL_X": valX,
-        "PROBE_VAL_Y": nonceValData["subjectNumber"],
-        "featureMean": featureMean,
-        "featureStd": featureStd,
-    }
+
+# Probe data on all rows (L2 is chosen on all of probe val), with probe test also split into
+# last-attractor-mismatch vs rest under PROBE_TEST_X_MISMATCH / _REST
+def makeProbeData(states):
+    datasets = loadData()
+    data = standardizedProbeData(states, {split: datasets[split]["subjectNumber"] for split in PROBE_SPLITS})
+    mask = mismatchMask("TEST")
+    for group, rows in (("MISMATCH", mask), ("REST", ~mask)):
+        data[f"PROBE_TEST_X_{group}"] = data["PROBE_TEST_X"][rows]
+        data[f"PROBE_TEST_Y_{group}"] = data["PROBE_TEST_Y"][rows]
+    return data
+
+
+# Parallel to makeProbeData for the nonce sentences: trains on nonce train, chooses L2 on nonce val, reports nonce
+# test; standardization uses nonce-train statistics
+def makeNonceProbeData(nonceStates):
+    nonce = loadNonceData()
+    return standardizedProbeData(nonceStates, {split: nonce[split]["subjectNumber"] for split in PROBE_SPLITS})
+
+
+# Single pass of the GPT over `data` at position verb_position - 1.
+# Returns (accuracy, meanMargin) for the correct-vs-incorrect verb pair.
+def lmAgreement(model, data, batchSize=100):
+    tokens = data["tokens"]
+    verbPosition = data["verbPosition"]
+    verbCorrectId = data["verbCorrectId"]
+    verbIncorrectId = data["verbIncorrectId"]
+    n = len(tokens)
+
+    allMargins = np.empty(n, dtype=np.float32)
+    allCorrect = np.empty(n, dtype=bool)
+    for start in range(0, n, batchSize):
+        end = start + batchSize
+        batch = tokens[start:end]
+        logits = model.forward(batch)
+        rows = np.arange(len(batch))
+        preVerb = verbPosition[start:end] - 1
+        logitsAtPreVerb = logits[rows, preVerb]
+        c = verbCorrectId[start:end]
+        w = verbIncorrectId[start:end]
+        margin = logitsAtPreVerb[rows, c] - logitsAtPreVerb[rows, w]
+        allMargins[start:end] = margin
+        allCorrect[start:end] = margin > 0
+
+    return float(allCorrect.mean()), float(allMargins.mean())

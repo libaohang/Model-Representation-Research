@@ -1,0 +1,227 @@
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+# the repo root, for the figure style shared with the diffusion experiments
+sys.path.insert(0, str(ROOT.parent))
+
+import csv
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+from common.plot_style import SURFACE, SECONDARY_INK, AXIS, SERIES_COLORS, SEQUENTIAL
+
+# reads only the two result files, so restyling never reruns an experiment
+RESULTS_DIR = ROOT / "results"
+PROBE_PATH = RESULTS_DIR / "probe_by_epoch.csv"
+LM_PATH = RESULTS_DIR / "lm_by_epoch.csv"
+HEADLINE_PATH = RESULTS_DIR / "headline_epochs.csv"
+PLOTS_DIR = RESULTS_DIR / "plots"
+
+# the earliest epoch at this validation agreement is the headline checkpoint; the rule never looks at probes
+CEILING = 0.999
+# report widths: one column and full text width
+ONE_COLUMN = 3.3
+FULL_WIDTH = 6.8
+EPOCH_GRAY = "#8a8984"
+# the penalty of the second probe behind the logLossFixedL2 column (FIXED_L2 in probes/make_control.py); written
+# here rather than imported so this script reads only the result files
+FIXED_L2 = 1e-4
+
+plt.rcParams.update({"pdf.fonttype": 42, "font.size": 8, "axes.titlesize": 8.5, "legend.fontsize": 7})
+
+
+def loadCSV(path):
+    with open(path, newline="") as file:
+        return list(csv.DictReader(file))
+
+
+class ProbeTable:
+    # (seed, epoch, layer, condition) -> row of floats
+    def __init__(self, rows):
+        self.index = {(int(r["seed"]), int(r["epoch"]), int(r["layer"]), r["condition"]):
+                      {k: float(v) for k, v in r.items() if k not in ("seed", "epoch", "layer", "condition")}
+                      for r in rows}
+        self.seeds = sorted({k[0] for k in self.index})
+        self.epochs = sorted({k[1] for k in self.index})
+        self.layers = sorted({k[2] for k in self.index})
+
+    def values(self, condition, key, epoch):
+        # (seeds, layers)
+        return np.array([[self.index[(s, epoch, l, condition)][key] for l in self.layers] for s in self.seeds])
+
+
+def headlineEpochs(lmRows):
+    rows = []
+    for seed in sorted({int(r["seed"]) for r in lmRows}):
+        byEpoch = sorted((int(r["epoch"]), float(r["agreementAcc"])) for r in lmRows if int(r["seed"]) == seed)
+        reached = [e for e, acc in byEpoch if acc >= CEILING]
+        rows.append({"seed": seed, "headlineEpoch": reached[0] if reached else "",
+                     "agreementAcc": dict(byEpoch)[reached[0]] if reached else max(a for _, a in byEpoch)})
+    with open(HEADLINE_PATH, "w", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=["seed", "headlineEpoch", "agreementAcc"])
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"headline epoch per seed (earliest with val agreement >= {CEILING}):")
+    for r in rows:
+        print(f"  seed {r['seed']}: {r['headlineEpoch'] if r['headlineEpoch'] != '' else 'never reached'}"
+              f"  (agreement {r['agreementAcc']:.4f})")
+    reached = [r["headlineEpoch"] for r in rows if r["headlineEpoch"] != ""]
+    # the figures mark the epoch most seeds pick
+    return max(set(reached), key=reached.count) if reached else None
+
+
+def epochStyle(epoch, epochs, headline):
+    # epochs are ordered, so one light-to-dark ramp; epoch 0 (random weights) is the dashed gray baseline
+    if(epoch == 0):
+        return {"color": EPOCH_GRAY, "linestyle": "--", "linewidth": 1.2}
+    trained = [e for e in epochs if e > 0]
+    position = trained.index(epoch) / max(len(trained) - 1, 1)
+    return {"color": SEQUENTIAL(0.3 + 0.7 * position), "linestyle": "-", "linewidth": 2.4 if epoch == headline else 1.3}
+
+
+def bandCaption(n):
+    return f"mean ± std over {n} GPT seed{'s' if n != 1 else ''}"
+
+
+def drawEpochLines(ax, table, epochs, headline, valuesFor):
+    for epoch in epochs:
+        values = valuesFor(epoch)
+        mean, std = values.mean(axis=0), values.std(axis=0)
+        style = epochStyle(epoch, table.epochs, headline)
+        label = f"epoch {epoch}" + (" (random)" if epoch == 0 else " (headline)" if epoch == headline else "")
+        ax.plot(table.layers, mean, marker="o", markersize=3, label=label, **style)
+        ax.fill_between(table.layers, mean - std, mean + std, color=style["color"], alpha=0.15, linewidth=0)
+    ax.set_xticks(table.layers)
+    ax.set_xlabel("Layer (0 = embeddings)")
+    ax.grid(axis="y", linewidth=0.6)
+    ax.set_axisbelow(True)
+
+
+def save(fig, name):
+    PLOTS_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(PLOTS_DIR / f"{name}.pdf", bbox_inches="tight")
+    fig.savefig(PLOTS_DIR / f"{name}.png", bbox_inches="tight", dpi=200)
+    plt.close(fig)
+
+
+def figureA(table, epochs, headline):
+    fig, (accAx, lossAx) = plt.subplots(1, 2, figsize=(FULL_WIDTH, 2.6))
+    drawEpochLines(accAx, table, epochs, headline, lambda e: table.values("normal", "testAcc", e))
+    # log loss from the probe at one fixed L2: with the val-chosen L2 it mostly shows which penalty won a tie at 100%
+    drawEpochLines(lossAx, table, epochs, headline, lambda e: table.values("normal", "logLossFixedL2", e))
+    accAx.set_ylabel("Probe test accuracy")
+    accAx.axhline(0.5, color=AXIS, linewidth=0.8, linestyle=":")
+    lossAx.set_ylabel(f"Probe test log loss (L2 = {FIXED_L2:g})")
+    lossAx.set_yscale("log")
+    accAx.set_title("Subject number from the pre-verb state", loc="left")
+    lossAx.set_title("Log loss keeps separating layers at 100% accuracy", loc="left")
+    lossAx.legend(frameon=False, loc="center left", bbox_to_anchor=(1.0, 0.5))
+    fig.text(0.0, -0.04, f"Band: {bandCaption(len(table.seeds))}.", fontsize=7, color=SECONDARY_INK)
+    fig.tight_layout()
+    save(fig, "A_layer_curves")
+
+
+def figureB(table, headline):
+    values = np.array([table.values("normal", "testAcc", e).mean(axis=0) for e in table.epochs])
+    fig, ax = plt.subplots(figsize=(ONE_COLUMN, 2.6))
+    image = ax.imshow(values, cmap=SEQUENTIAL, vmin=0.5, vmax=1.0, aspect="auto", rasterized=True)
+    for i, epoch in enumerate(table.epochs):
+        for j in range(len(table.layers)):
+            ax.text(j, i, f"{values[i, j]:.3f}", ha="center", va="center", fontsize=6.5,
+                    color="white" if values[i, j] > 0.8 else "black")
+    ax.set_xticks(range(len(table.layers)), table.layers)
+    ax.set_yticks(range(len(table.epochs)),
+                  [f"{e}{'*' if e == headline else ''}" for e in table.epochs])
+    ax.set_xlabel("Layer (0 = embeddings)")
+    ax.set_ylabel("GPT epoch (* = headline)")
+    ax.set_xticks(np.arange(-0.5, len(table.layers)), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(table.epochs)), minor=True)
+    ax.grid(which="minor", color=SURFACE, linewidth=1.5)
+    ax.tick_params(which="both", length=0)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    n = len(table.seeds)
+    ax.set_title(f"Probe test accuracy (mean over {n} GPT seed{'s' if n != 1 else ''})", loc="left")
+    fig.colorbar(image, ax=ax, fraction=0.046, pad=0.03).outline.set_visible(False)
+    fig.tight_layout()
+    save(fig, "B_epoch_layer_heatmap")
+
+
+def figureC(table, epochs, headline):
+    fig, (mismatchAx, nonceAx) = plt.subplots(1, 2, figsize=(FULL_WIDTH, 2.6), sharey=True)
+    drawEpochLines(mismatchAx, table, epochs, headline,
+                   lambda e: table.values("rest", "testAcc", e) - table.values("mismatch", "testAcc", e))
+    drawEpochLines(nonceAx, table, epochs, headline,
+                   lambda e: table.values("normal", "testAcc", e) - table.values("nonce", "testAcc", e))
+    for ax in (mismatchAx, nonceAx):
+        ax.axhline(0, color=AXIS, linewidth=0.8)
+    mismatchAx.set_ylabel("Test accuracy difference")
+    mismatchAx.set_title("Attractors: rest − mismatch", loc="left")
+    nonceAx.set_title("Lexical identity: normal − nonce", loc="left")
+    nonceAx.legend(frameon=False, loc="center left", bbox_to_anchor=(1.0, 0.5))
+    fig.text(0.0, -0.04, f"Band: {bandCaption(len(table.seeds))}.", fontsize=7, color=SECONDARY_INK)
+    fig.tight_layout()
+    save(fig, "C_attractor_nonce_gaps")
+
+
+def figureD(lmRows, headline):
+    seeds = sorted({int(r["seed"]) for r in lmRows})
+    epochs = sorted({int(r["epoch"]) for r in lmRows})
+    index = {(int(r["seed"]), int(r["epoch"])): r for r in lmRows}
+    fig, ax = plt.subplots(figsize=(ONE_COLUMN, 2.4))
+    # "all" and "mismatched" sit on top of each other once at ceiling, so each gets its own line style and marker
+    series = [("agreementAcc", "all", "-", "o", 2.4), ("mismatchAgreementAcc", "last attractor mismatched", "--", "s", 1.3),
+              ("nonceAgreementAcc", "nonce", "-", "^", 1.3)]
+    for (key, label, linestyle, marker, linewidth), color in zip(series, SERIES_COLORS):
+        values = np.array([[float(index[(s, e)][key]) for e in epochs] for s in seeds])
+        mean, std = values.mean(axis=0), values.std(axis=0)
+        ax.plot(epochs, mean, marker=marker, markersize=3, linewidth=linewidth, linestyle=linestyle, color=color,
+                label=label)
+        ax.fill_between(epochs, mean - std, mean + std, color=color, alpha=0.15, linewidth=0)
+    if headline is not None:
+        ax.axvline(headline, color=SECONDARY_INK, linewidth=0.8, linestyle="--")
+        ax.text(headline, 0.52, " headline", fontsize=6.5, color=SECONDARY_INK)
+    ax.axhline(0.5, color=AXIS, linewidth=0.8, linestyle=":")
+    ax.set_xticks(epochs)
+    ax.set_xlabel("GPT epoch (0 = untrained)")
+    ax.set_ylabel("LM agreement accuracy (val)")
+    ax.set_ylim(0.45, 1.02)
+    ax.grid(axis="y", linewidth=0.6)
+    ax.set_axisbelow(True)
+    ax.legend(frameon=False, loc="lower right")
+    ax.set_title(f"LM behaviour ({bandCaption(len(seeds))})", loc="left")
+    fig.tight_layout()
+    save(fig, "D_lm_behaviour")
+
+
+def figureControl(table, epochs, headline):
+    fig, (accAx, gapAx) = plt.subplots(1, 2, figsize=(FULL_WIDTH, 2.6))
+    drawEpochLines(accAx, table, epochs, headline, lambda e: table.values("control", "testAcc", e))
+    drawEpochLines(gapAx, table, epochs, headline, lambda e: table.values("control", "gap", e))
+    accAx.axhline(0.5, color=AXIS, linewidth=0.8, linestyle=":")
+    gapAx.axhline(0, color=AXIS, linewidth=0.8)
+    accAx.set_ylabel("Control probe test accuracy")
+    gapAx.set_ylabel("Control probe train − test accuracy")
+    accAx.set_title("Control task: random label per noun form", loc="left")
+    gapAx.set_title("Memorization gap", loc="left")
+    gapAx.legend(frameon=False, loc="center left", bbox_to_anchor=(1.0, 0.5))
+    fig.text(0.0, -0.04, f"Band: {bandCaption(len(table.seeds))}.", fontsize=7, color=SECONDARY_INK)
+    fig.tight_layout()
+    save(fig, "appendix_control_task")
+
+
+if __name__ == "__main__":
+    table = ProbeTable(loadCSV(PROBE_PATH))
+    lmRows = loadCSV(LM_PATH)
+    headline = headlineEpochs(lmRows)
+    # every epoch in the heatmap; the line figures show all of them while that stays readable
+    lineEpochs = table.epochs if len(table.epochs) <= 7 else [0, 1, 2, 4, 6]
+    figureA(table, lineEpochs, headline)
+    figureB(table, headline)
+    figureC(table, lineEpochs, headline)
+    figureD(lmRows, headline)
+    figureControl(table, lineEpochs, headline)
+    print(f"saved figures to {PLOTS_DIR}")

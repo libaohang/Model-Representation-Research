@@ -4,14 +4,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "diffusion_model"))
+# the repo root, for the figure style shared with the transformer experiments
+sys.path.insert(0, str(ROOT.parent))
 
 import csv
 
 import numpy as np
-import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap
+
+# colors and rcParams live in common/ so both halves' figures match; re-exported here for the other analyses
+from common.plot_style import (SURFACE, INK, SECONDARY_INK, GRIDLINE, AXIS, SERIES_COLORS, SERIES_MARKERS,
+                               SEQUENTIAL, DIVERGING)
 
 from NoiseSchedule import cosineSchedule
 
@@ -22,36 +25,6 @@ PLOTS_DIR = RESULTS_DIR / "plots"
 
 SLICE_TIMESTEPS = [100, 300, 500, 700]
 EMERGENCE_SITE_TIMESTEP = 100
-
-SURFACE = "#fcfcfb"
-INK = "#0b0b0b"
-SECONDARY_INK = "#52514e"
-GRIDLINE = "#e1e0d9"
-AXIS = "#c3c2b7"
-
-# fixed categorical order: color follows the attribute, markers back it up
-SERIES_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
-SERIES_MARKERS = ["o", "s", "^", "D", "v", "P", "X", "*"]
-
-SEQUENTIAL = LinearSegmentedColormap.from_list("sequentialBlue", ["#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"])
-# for values that can be negative: blue below zero, gray at zero, red above
-DIVERGING = LinearSegmentedColormap.from_list("divergingBlueRed", ["#1c5cab", "#86b6ef", "#f0efec", "#ec8a8a", "#b02a2a"])
-
-plt.rcParams.update({
-    "figure.facecolor": SURFACE,
-    "axes.facecolor": SURFACE,
-    "savefig.facecolor": SURFACE,
-    "font.family": "sans-serif",
-    "text.color": INK,
-    "axes.labelcolor": SECONDARY_INK,
-    "axes.edgecolor": AXIS,
-    "xtick.color": SECONDARY_INK,
-    "ytick.color": SECONDARY_INK,
-    "grid.color": GRIDLINE,
-    "axes.spines.top": False,
-    "axes.spines.right": False,
-})
-
 
 def loadResults(path=RESULTS_PATH):
     with open(path, newline="") as file:
