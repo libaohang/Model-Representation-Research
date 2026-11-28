@@ -1,0 +1,13 @@
+# Versions the results were produced with (Python 3.12.3).
+# Torch comes from the CUDA 12.8 index: NVIDIA driver 570 supports CUDA 12.8 at most, and the default PyPI
+# wheels need a newer driver (they silently fall back to the CPU). Pick another index to match your driver.
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.11.0
+torchvision==0.26.0
+numpy==2.5.5
+matplotlib==3.11.2
+# attribute_correlation.py orders the correlogram by clustering; without scipy it silently falls back to
+# alphabetical order
+scipy==1.18.1
+# torchvision's CelebA download goes through gdown
+gdown==6.5.2

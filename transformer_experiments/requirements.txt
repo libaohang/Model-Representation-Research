@@ -1,0 +1,7 @@
+# Versions the results were produced with (Python 3.12.3).
+# The GPT itself is pure NumPy. Torch is only for the L-BFGS probe shared with the diffusion experiments
+# (common/linear_probe.py), which runs on the CPU, so any build of 2.11.0 works; an installed 2.11.0+cu128
+# also satisfies this pin, so installing both requirements files into one venv keeps the CUDA build.
+numpy==2.5.5
+matplotlib==3.11.2
+torch==2.11.0
