@@ -111,7 +111,7 @@ python experiments/nonce.py --seed 0 --epoch 1
 **Other files in `results/`:**
 
 - `train_seed<s>.log`: the training output of stage 2. Its per-epoch numbers are also in `lm_by_epoch_seed<s>.csv`; only the log has the time per epoch and the final LM test-set numbers.
-- `lbfgs_seed0_epoch1.txt` and `adamw_reference_seed0_epoch1.txt`: the single-checkpoint tables for seed 0, epoch 1, with the current L-BFGS probe and with the AdamW probe these experiments used before. They show that the switch to L-BFGS doesn't lower probe val accuracy at any layer (the AdamW scripts reported val accuracy only). The AdamW scripts are no longer in the repo; they are the versions before commit `87f2421`.
+- `lbfgs_seed0_epoch1.txt` and `adamw_reference_seed0_epoch1.txt`: the single-checkpoint tables for seed 0, epoch 1, with the current L-BFGS probe and with the AdamW probe these experiments used before. They show that the switch to L-BFGS doesn't lower probe val accuracy at any layer (the AdamW scripts reported val accuracy only). The AdamW scripts are no longer in the repo; they are the versions before commit `87f2421`. Both tables come from an earlier draw of the dataset: before commit `03585df`, `dataset/generate.py` picked some words in an order that changed with every Python process, so that draw can't be regenerated. They still compare the two probes on the same data, but their numbers don't match the other files in `results/`, which come from the fixed generator.
 
 ## Figures
 

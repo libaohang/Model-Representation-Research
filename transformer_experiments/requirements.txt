@@ -4,4 +4,7 @@
 # also satisfies this pin, so installing both requirements files into one venv keeps the CUDA build.
 numpy==2.5.5
 matplotlib==3.11.2
+# matplotlib subsets the fonts it embeds in PDFs with fonttools; another version packs the font differently, so the
+# PDFs stop being byte-identical to the committed ones (the figures still look the same)
+fonttools==4.68.0
 torch==2.11.0
