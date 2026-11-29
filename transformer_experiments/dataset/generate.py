@@ -471,7 +471,7 @@ def tpl_simple(b: Builder, rng: random.Random, subj_number: str) -> dict:
     b.emit_content(verb.form(subj_number), pos="verb",
                    number=subj_number, role="main_verb")
     if verb.transitive:
-        obj_type = rng.choice(list(verb.obj_types))
+        obj_type = rng.choice(sorted(verb.obj_types))
         obj_number = rng.choice(["singular", "plural"])
         build_np(b, obj_number, obj_type, rng, role="object")
     return {
@@ -513,7 +513,7 @@ def tpl_pp(b: Builder, rng: random.Random, subj_number: str,
     b.emit_content(verb.form(subj_number), pos="verb",
                    number=subj_number, role="main_verb")
     if verb.transitive:
-        obj_type = rng.choice(list(verb.obj_types))
+        obj_type = rng.choice(sorted(verb.obj_types))
         obj_number = rng.choice(["singular", "plural"])
         build_np(b, obj_number, obj_type, rng, max_adj=0, role="object",
                  exclude=chain_nouns)
@@ -546,7 +546,7 @@ def tpl_relative_clause(b: Builder, rng: random.Random,
 
     attractor_numbers: list[str] = []
     if embedded_verb.transitive:
-        obj_type = rng.choice(list(embedded_verb.obj_types))
+        obj_type = rng.choice(sorted(embedded_verb.obj_types))
         obj_number = rng.choice(["singular", "plural"])
         attractor_numbers.append(obj_number)
         build_np(b, obj_number, obj_type, rng, max_adj=0)
@@ -557,7 +557,7 @@ def tpl_relative_clause(b: Builder, rng: random.Random,
     b.emit_content(main_verb.form(subj_number), pos="verb",
                    number=subj_number, role="main_verb")
     if main_verb.transitive:
-        obj_type = rng.choice(list(main_verb.obj_types))
+        obj_type = rng.choice(sorted(main_verb.obj_types))
         obj_number = rng.choice(["singular", "plural"])
         build_np(b, obj_number, obj_type, rng, max_adj=0, role="object")
 
@@ -633,7 +633,7 @@ def tpl_object_rc(b: Builder, rng: random.Random,
 
     # Embedded subject must license emb_verb as its subject, and must be a
     # different lexeme than the main subject when they share a semtype.
-    emb_subj_type = rng.choice(list(emb_verb.subj_types))
+    emb_subj_type = rng.choice(sorted(emb_verb.subj_types))
     emb_subj_number = rng.choice(["singular", "plural"])
     exclude = subj if emb_subj_type == subj.semtype else None
     build_np(b, emb_subj_number, emb_subj_type, rng, max_adj=0, exclude=exclude)
@@ -645,7 +645,7 @@ def tpl_object_rc(b: Builder, rng: random.Random,
     b.emit_content(main_verb.form(subj_number), pos="verb",
                    number=subj_number, role="main_verb")
     if main_verb.transitive:
-        obj_type = rng.choice(list(main_verb.obj_types))
+        obj_type = rng.choice(sorted(main_verb.obj_types))
         obj_number = rng.choice(["singular", "plural"])
         build_np(b, obj_number, obj_type, rng, max_adj=0, role="object")
 
