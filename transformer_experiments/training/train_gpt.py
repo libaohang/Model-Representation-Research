@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 # The model files import each other by bare name (`from Layer import Layer`), so their folder must be on the path too
-sys.path.insert(0, str(ROOT / "tranformer_model"))
+sys.path.insert(0, str(ROOT / "transformer_model"))
 
 import argparse
 import csv

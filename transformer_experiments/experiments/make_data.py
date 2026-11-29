@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "tranformer_model"))
+sys.path.insert(0, str(ROOT / "transformer_model"))
 
 import random
 from functools import cache

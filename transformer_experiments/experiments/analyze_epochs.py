@@ -11,6 +11,8 @@ import csv
 import numpy as np
 import matplotlib.pyplot as plt
 
+from matplotlib.lines import Line2D
+
 from common.plot_style import SURFACE, SECONDARY_INK, AXIS, SERIES_COLORS, SEQUENTIAL
 
 # reads only the two result files, so restyling never reruns an experiment
@@ -52,6 +54,11 @@ class ProbeTable:
         # (seeds, layers)
         return np.array([[self.index[(s, epoch, l, condition)][key] for l in self.layers] for s in self.seeds])
 
+    def valuesAtEpochs(self, condition, key, epochBySeed):
+        # (seeds, layers), each seed at its own epoch
+        return np.array([[self.index[(s, epochBySeed[s], l, condition)][key] for l in self.layers]
+                         for s in self.seeds])
+
 
 def headlineEpochs(lmRows):
     rows = []
@@ -69,8 +76,11 @@ def headlineEpochs(lmRows):
         print(f"  seed {r['seed']}: {r['headlineEpoch'] if r['headlineEpoch'] != '' else 'never reached'}"
               f"  (agreement {r['agreementAcc']:.4f})")
     reached = [r["headlineEpoch"] for r in rows if r["headlineEpoch"] != ""]
-    # the figures mark the epoch most seeds pick
-    return max(set(reached), key=reached.count) if reached else None
+    # the epoch figures mark the epoch most seeds pick; the headline figures take each seed at its own epoch,
+    # and a seed that never reaches the ceiling at its last epoch
+    lastEpoch = max(int(r["epoch"]) for r in lmRows)
+    epochBySeed = {r["seed"]: r["headlineEpoch"] if r["headlineEpoch"] != "" else lastEpoch for r in rows}
+    return (max(set(reached), key=reached.count) if reached else None), epochBySeed
 
 
 def epochStyle(epoch, epochs, headline):
@@ -102,7 +112,8 @@ def drawEpochLines(ax, table, epochs, headline, valuesFor):
 
 def save(fig, name):
     PLOTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(PLOTS_DIR / f"{name}.pdf", bbox_inches="tight")
+    # no creation date, so rerunning on unchanged CSVs leaves the committed PDFs byte-identical
+    fig.savefig(PLOTS_DIR / f"{name}.pdf", bbox_inches="tight", metadata={"CreationDate": None})
     fig.savefig(PLOTS_DIR / f"{name}.png", bbox_inches="tight", dpi=200)
     plt.close(fig)
 
@@ -213,10 +224,68 @@ def figureControl(table, epochs, headline):
     save(fig, "appendix_control_task")
 
 
+# E-G: two probe conditions at each seed's headline epoch, accuracy on the left axis and margin on the right.
+# The margin comes from the probe at FIXED_L2: with the val-chosen L2, ties at 100% val accuracy go to the strongest
+# penalty and shrink the margin at the top layers, which would look like those layers lose information
+def figureHeadlinePair(table, epochBySeed, conditions, title, name):
+    fig, accAx = plt.subplots(figsize=(ONE_COLUMN, 2.9))
+    marginAx = accAx.twinx()
+    marginTop = 0.0
+    for (condition, label), color in zip(conditions, SERIES_COLORS):
+        for ax, key, linestyle, marker in ((accAx, "testAcc", "-", "o"), (marginAx, "marginFixedL2", "--", "s")):
+            values = table.valuesAtEpochs(condition, key, epochBySeed)
+            mean, std = values.mean(axis=0), values.std(axis=0)
+            ax.plot(table.layers, mean, color=color, linestyle=linestyle, marker=marker, markersize=3,
+                    linewidth=1.6 if key == "testAcc" else 1.2, markerfacecolor=color if key == "testAcc" else SURFACE)
+            ax.fill_between(table.layers, mean - std, mean + std, color=color, alpha=0.12, linewidth=0)
+            if key == "marginFixedL2":
+                marginTop = max(marginTop, (mean + std).max())
+    # the two axes share their zero, so a margin below zero lines up with accuracy below chance's floor
+    accLimits = (-0.05, 1.05)
+    marginMax = 1.05 * marginTop
+    accAx.set_ylim(*accLimits)
+    marginAx.set_ylim(marginMax * accLimits[0] / accLimits[1], marginMax)
+    accAx.axhline(0.5, color=AXIS, linewidth=0.8, linestyle=":")
+    accAx.set_xticks(table.layers)
+    accAx.set_xlabel("Layer (0 = embeddings)")
+    accAx.set_ylabel("Probe test accuracy (solid)")
+    marginAx.set_ylabel(f"Probe test margin, L2 = {FIXED_L2:g} (dashed)")
+    marginAx.spines["right"].set_visible(True)
+    accAx.grid(axis="y", linewidth=0.6)
+    accAx.set_axisbelow(True)
+    accAx.set_title(title, loc="left")
+    handles = [Line2D([], [], color=color, linewidth=1.6, label=label)
+               for (_, label), color in zip(conditions, SERIES_COLORS)]
+    handles += [Line2D([], [], color=SECONDARY_INK, linestyle="-", marker="o", markersize=3, label="accuracy"),
+                Line2D([], [], color=SECONDARY_INK, linestyle="--", marker="s", markersize=3,
+                       markerfacecolor=SURFACE, label="margin")]
+    epochs = sorted(set(epochBySeed.values()))
+    fig.legend(handles=handles, frameon=False, ncol=2, loc="upper center", bbox_to_anchor=(0.5, 0.02))
+    fig.text(0.0, -0.17, f"Each seed at its headline epoch ({', '.join(map(str, epochs))}); "
+             f"band: {bandCaption(len(table.seeds))}.", fontsize=6.5, color=SECONDARY_INK)
+    fig.tight_layout()
+    save(fig, name)
+
+
+def figureE(table, epochBySeed):
+    figureHeadlinePair(table, epochBySeed, [("mismatch", "last attractor mismatched"), ("rest", "rest")],
+                       "Attractors: mismatched vs rest", "E_attractor_mismatch_vs_rest")
+
+
+def figureF(table, epochBySeed):
+    figureHeadlinePair(table, epochBySeed, [("normal", "normal"), ("nonce", "nonce")],
+                       "Lexical identity: normal vs nonce", "F_normal_vs_nonce")
+
+
+def figureG(table, epochBySeed):
+    figureHeadlinePair(table, epochBySeed, [("normal", "subject number"), ("control", "control (random label per noun form)")],
+                       "Selectivity: subject number vs control", "G_normal_vs_control")
+
+
 if __name__ == "__main__":
     table = ProbeTable(loadCSV(PROBE_PATH))
     lmRows = loadCSV(LM_PATH)
-    headline = headlineEpochs(lmRows)
+    headline, epochBySeed = headlineEpochs(lmRows)
     # every epoch in the heatmap; the line figures show all of them while that stays readable
     lineEpochs = table.epochs if len(table.epochs) <= 7 else [0, 1, 2, 4, 6]
     figureA(table, lineEpochs, headline)
@@ -224,4 +293,7 @@ if __name__ == "__main__":
     figureC(table, lineEpochs, headline)
     figureD(lmRows, headline)
     figureControl(table, lineEpochs, headline)
-    print(f"saved figures to {PLOTS_DIR}")
+    figureE(table, epochBySeed)
+    figureF(table, epochBySeed)
+    figureG(table, epochBySeed)
+    print(f"saved figures to {PLOTS_DIR.relative_to(ROOT)}")

@@ -64,4 +64,4 @@ if __name__ == "__main__":
     for pair in PAIRS:
         # the test groups are the same for both training sets
         saveConflictGrid(splitSets, pair, indices[(pair["target"], "natural")]["TEST_CONFLICT"])
-        print(f"saved {OUT_DIR / ('conflict_' + pair['target'] + '.png')}")
+        print(f"saved {(OUT_DIR / ('conflict_' + pair['target'] + '.png')).relative_to(ROOT)}")

@@ -54,7 +54,8 @@ Feature extraction and the probe grids need a CUDA GPU. Run the long stages in `
 | Stage | Command | Writes |
 |---|---|---|
 | 1. Extract features | `python probes/extract_features.py` | `data/features/{valid,test}/t*.pt`: 12 timesteps × 11 sites, mean-pooled. Also the labels file `labels.pt`, which every later stage reads. |
-| 2. Experiment 1: probe grid | `python experiments/probe_grid.py` | `results/probe_grid.csv` |
+| 2. Experiment 1: probe choice (optional) | `python probes/probe_training.py` (about 4 min on an RTX A4000) | `results/probe_choice.txt`: linear probe against MLPs of width 32–256 at t=100, the reason the grids use a linear probe |
+| | `python experiments/probe_grid.py` | `results/probe_grid.csv` |
 | | `python experiments/analyze_grid.py` | heatmap and slice figures, `results/emergence.csv` |
 | 3. Experiment 2: baselines | `python experiments/baselines.py` | Extracts the random-weight and noised-pixel features first, skipping any that already exist. Then writes `results/probe_grid_random.csv`, `probe_grid_random_seed1.csv`, `probe_grid_pixels.csv`, `probe_width64.csv` and `probe_heldout.csv`. |
 | | `python experiments/analyze_baselines.py` | gain, baseline and site-profile figures, `results/gain.csv`, `results/emergence_pixels.csv` |
@@ -65,7 +66,7 @@ Feature extraction and the probe grids need a CUDA GPU. Run the long stages in `
 
 Order matters only where one stage reads another's output:
 
-- Stage 1 comes first. Stages 2–6 all need its `labels.pt`, and stages 2, 3 and 5 also need its features.
+- Stage 1 comes first. Stages 2–6 all need its `labels.pt`, and stages 2, 3 and 5 also need its features. The probe-choice run in stage 2 only informs the choice of probe; nothing reads its output.
 - Stage 5 compares its results with `probe_heldout.csv` from stage 3.
 - Stage 6 uses the same test images as stage 5, but doesn't read its output.
 
@@ -89,7 +90,7 @@ There is nothing to download:
 | 1. Dataset | `python -m dataset.make_dataset` (about 25 s) | `data/trainGPT.npz`, `valGPT_trainProbe.npz` (LM val and probe train), `testGPT.npz`, `valProbe.npz` and `testProbe.npz` |
 | 2. Train the GPTs | `for s in 0 1 2 3 4; do python -u training/train_gpt.py --seed $s > results/train_seed$s.log 2>&1; done` (about 17 min per seed) | `models/model_32dim_4heads/seed<s>/GPT_<e>epochs.npz` for epochs 0–6 (epoch 0 is the untrained network), plus `results/lm_by_epoch_seed<s>.csv` |
 | 3. Probe every checkpoint | `python -u experiments/probe_epochs.py` (about 10.5 min per seed) | `results/probe_by_epoch.csv`: the normal, mismatch, rest, nonce and control probes for every seed × epoch × layer. Also merges the per-seed LM files into `results/lm_by_epoch.csv`. |
-| 4. Figures | `python experiments/analyze_epochs.py` | `results/plots/` figures A–D and the control-task appendix (PDF and PNG), plus `results/headline_epochs.csv` |
+| 4. Figures | `python experiments/analyze_epochs.py` | `results/plots/` figures A–G and the control-task appendix (PDF and PNG), plus `results/headline_epochs.csv` |
 
 `--seed` sets the GPT's initialization and data order; the data split stays fixed. `probe_epochs.py` uses every `seed*` folder it finds, so you can train fewer seeds.
 
@@ -102,6 +103,11 @@ python experiments/nonce.py --seed 0 --epoch 1
 ```
 
 **Figures only:** `analyze_epochs.py` reads only `results/probe_by_epoch.csv` and `results/lm_by_epoch.csv`.
+
+**Other files in `results/`:**
+
+- `train_seed<s>.log`: the training output of stage 2. Its per-epoch numbers are also in `lm_by_epoch_seed<s>.csv`; only the log has the time per epoch and the final LM test-set numbers.
+- `lbfgs_seed0_epoch1.txt` and `adamw_reference_seed0_epoch1.txt`: the single-checkpoint tables for seed 0, epoch 1, with the current L-BFGS probe and with the AdamW probe these experiments used before. They show that the switch to L-BFGS doesn't lower probe val accuracy at any layer (the AdamW scripts reported val accuracy only). The AdamW scripts are no longer in the repo; they are the versions before commit `87f2421`.
 
 ## Figures
 
@@ -123,8 +129,6 @@ Each row is one figure, or one family of figures with a file per attribute or pa
 | `results/confound/accuracy_<target>.png` (5) | `experiments/analyze_confound.py` | `results/confound_grid.csv`, `confound_grid_pixels.csv` |
 | `results/confound/overlap_<target>.png` (5) | `experiments/analyze_confound.py` | `results/confound_grid.csv` |
 | `results/confound/conflict_<target>.png` (5): label check | `experiments/conflict_images.py` | no CSV: the CelebA images in `data/celeba/` and `labels.pt`; the test split is rebuilt in code |
-| `results/cluster_control/control_by_k.png` | **no script; can't be regenerated.** `probes/cluster_control_task.py` was deleted in commit `d22fbd0`; its last version is at `cdfdd80`. | no CSV: it fitted probes on the stage 1 features and plotted them directly. The plotted values were saved to `results/cluster_control/pilot.csv`. |
-| `results/control_diagnostics/loss_curves.png` | **no script; can't be regenerated.** `experiments/control_diagnostics.py` was deleted in commit `d22fbd0`; its last version is at `cdfdd80`. | no CSV: it trained probes on the stage 1 features and plotted them directly. The plotted values were saved to `results/control_diagnostics/histories.csv`. |
 
 `analyze_baselines.py` also loads `probe_width64.csv` and `probe_heldout.csv`, but only for the checks it prints, so they don't affect any figure. It won't run without them.
 
@@ -138,4 +142,7 @@ Every figure is saved as a vector PDF for the report and as a PNG preview.
 | `results/plots/B_epoch_layer_heatmap.pdf` | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv` |
 | `results/plots/C_attractor_nonce_gaps.pdf` | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv` |
 | `results/plots/D_lm_behaviour.pdf` | `experiments/analyze_epochs.py` | `results/lm_by_epoch.csv` |
+| `results/plots/E_attractor_mismatch_vs_rest.pdf`: last-attractor-mismatched vs rest, accuracy and fixed-L2 margin by layer, each seed at its headline epoch | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv`, `lm_by_epoch.csv` (for the headline epochs) |
+| `results/plots/F_normal_vs_nonce.pdf`: normal vs nonce, same layout as E | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv`, `lm_by_epoch.csv` |
+| `results/plots/G_normal_vs_control.pdf`: subject number vs the control task, same layout as E | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv`, `lm_by_epoch.csv` |
 | `results/plots/appendix_control_task.pdf` | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv` |

@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "tranformer_model"))
+sys.path.insert(0, str(ROOT / "transformer_model"))
 
 from probes.make_control import PROBE_LAYERS, loadData, loadModel, extractStates, fitAndScore, printTable, checkpointArgs
 from experiments.make_data import makeNonceProbeData, loadNonceData, lmAgreement

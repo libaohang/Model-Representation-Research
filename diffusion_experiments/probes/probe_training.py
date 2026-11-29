@@ -101,10 +101,31 @@ def compareProbes(features, attribute, sites, widths, device):
         _printRow(site, hiddenWidth, result)
 
 
+# the linear-vs-MLP pilot behind the grid's choice of probe; its tables are also saved to this file
+CHOICE_PATH = ROOT / "results" / "probe_choice.txt"
+
+
+# writes to the terminal and the results file at once
+class _Tee:
+    def __init__(self, *streams):
+        self.streams = streams
+
+    def write(self, text):
+        for stream in self.streams:
+            stream.write(text)
+            stream.flush()
+
+    def flush(self):
+        for stream in self.streams:
+            stream.flush()
+
+
 if __name__ == "__main__":
+    from contextlib import redirect_stdout
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(device)
-    features = loadFeatures(100)
-    compareProbes(features, "Smiling", ["mid", "up1", "up2"], PROBE_WIDTHS, device)
-    # few balanced images at 512-dimensional sites is where memorization is most likely
-    compareProbes(features, "Eyeglasses", ["mid", "up1"], PROBE_WIDTHS, device)
+    with open(CHOICE_PATH, "w") as file, redirect_stdout(_Tee(sys.stdout, file)):
+        print(f"device: {device.type}")
+        features = loadFeatures(100)
+        compareProbes(features, "Smiling", ["mid", "up1", "up2"], PROBE_WIDTHS, device)
+        # few balanced images at 512-dimensional sites is where memorization is most likely
+        compareProbes(features, "Eyeglasses", ["mid", "up1"], PROBE_WIDTHS, device)

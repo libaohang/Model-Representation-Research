@@ -61,7 +61,7 @@ def extractPixels(device):
 
     PIXEL_FEATURE_PATH.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"z0": z0, "zEps": zEps, "directions": directions.cpu()}, PIXEL_FEATURE_PATH)
-    print(f"saved {tuple(z0.shape)} projected images and noise to {PIXEL_FEATURE_PATH}")
+    print(f"saved {tuple(z0.shape)} projected images and noise to {PIXEL_FEATURE_PATH.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

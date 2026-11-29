@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "tranformer_model"))
+sys.path.insert(0, str(ROOT / "transformer_model"))
 
 import csv
 import re
@@ -41,7 +41,7 @@ def mergeLMResults(seeds):
         writer = csv.DictWriter(file, fieldnames=list(rows[0].keys()))
         writer.writeheader()
         writer.writerows(rows)
-    print(f"merged {len(rows)} rows into {LM_PATH}")
+    print(f"merged {len(rows)} rows into {LM_PATH.relative_to(ROOT)}")
 
 
 def runProbes(seeds):

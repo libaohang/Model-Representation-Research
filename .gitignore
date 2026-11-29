@@ -37,6 +37,8 @@ checkpoints/
 runs/
 outputs/
 logs/
+# run logs; the five train_seed<s>.log files stay tracked (git keeps tracking files added before a rule)
+*.log
 wandb/
 mlruns/
 lightning_logs/
