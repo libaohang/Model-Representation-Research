@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 
 from matplotlib.lines import Line2D
 
-from common.plot_style import SURFACE, SECONDARY_INK, AXIS, SERIES_COLORS, SEQUENTIAL
+from common.plot_style import SURFACE, SECONDARY_INK, AXIS, SERIES_COLORS, SEQUENTIAL, saveFigure
 
 # reads only the two result files, so restyling never reruns an experiment
 RESULTS_DIR = ROOT / "results"
@@ -111,11 +111,7 @@ def drawEpochLines(ax, table, epochs, headline, valuesFor):
 
 
 def save(fig, name):
-    PLOTS_DIR.mkdir(parents=True, exist_ok=True)
-    # no creation date, so rerunning on unchanged CSVs leaves the committed PDFs byte-identical
-    fig.savefig(PLOTS_DIR / f"{name}.pdf", bbox_inches="tight", metadata={"CreationDate": None})
-    fig.savefig(PLOTS_DIR / f"{name}.png", bbox_inches="tight", dpi=200)
-    plt.close(fig)
+    saveFigure(fig, PLOTS_DIR / name, dpi=200, bbox_inches="tight")
 
 
 def figureA(table, epochs, headline):

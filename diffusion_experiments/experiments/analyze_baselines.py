@@ -11,7 +11,7 @@ import math
 import numpy as np
 import matplotlib.pyplot as plt
 
-from experiments.analyze_grid import (RESULTS_DIR, RESULTS_PATH, PLOTS_DIR, SURFACE, AXIS, SERIES_COLORS, DIVERGING,
+from experiments.analyze_grid import (saveFigure, RESULTS_DIR, RESULTS_PATH, PLOTS_DIR, SURFACE, AXIS, SERIES_COLORS, DIVERGING,
                                       loadResults, logSNR, drawHeatmap, emergencePoints)
 
 RANDOM_PATH = RESULTS_DIR / "probe_grid_random.csv"
@@ -73,8 +73,7 @@ def plotGainHeatmaps(attributes, sites, timesteps, gains):
         colorbar.outline.set_visible(False)
         colorbar.set_label("Accuracy difference")
         fig.suptitle(f"{attribute}: probe accuracy gained over the baselines", x=0.01, ha="left", fontsize=14, fontweight="bold")
-        fig.savefig(PLOTS_DIR / f"gain_{attribute}.png", dpi=150)
-        plt.close(fig)
+        saveFigure(fig, PLOTS_DIR / f"gain_{attribute}.png")
 
 
 def _plotSourceLines(ax, x, series):
@@ -105,8 +104,7 @@ def plotBaselineCurves(attributes, sites, timesteps, trained, random, pixelCurve
         ax.legend(frameon=False, loc="upper left")
         fig.suptitle(attribute, x=0.01, ha="left", fontsize=14, fontweight="bold")
         fig.tight_layout()
-        fig.savefig(PLOTS_DIR / f"baselines_{attribute}.png", dpi=150)
-        plt.close(fig)
+        saveFigure(fig, PLOTS_DIR / f"baselines_{attribute}.png")
 
 
 def plotSiteProfile(attributes, sites, timesteps, trained, random, seed1, seed1Timesteps):
@@ -128,8 +126,7 @@ def plotSiteProfile(attributes, sites, timesteps, trained, random, seed1, seed1T
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=len(labels), frameon=False)
     fig.tight_layout(rect=(0, 0.05, 1, 1))
-    fig.savefig(PLOTS_DIR / "site_profile.png", dpi=150)
-    plt.close(fig)
+    saveFigure(fig, PLOTS_DIR / "site_profile.png")
 
 
 def _noisiestReaching(values, timesteps, threshold):

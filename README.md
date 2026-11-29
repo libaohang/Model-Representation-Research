@@ -51,6 +51,8 @@ The extracted features need about 14 GB:
 
 Feature extraction and the probe grids need a CUDA GPU. Run the long stages in `tmux`, so they survive a dropped connection.
 
+**All stages in one command:** `./run_all.sh` runs the rows below in order and stops at the first failure. It numbers its 10 scripts 1–10, and `./run_all.sh 8` resumes from the eighth. It checks for the checkpoint and a CUDA build of torch before it starts. Each script's output goes to `logs/` (gitignored), with one line per stage and its duration in `logs/run_all.log`. It uses the `python` on your PATH, so activate the venv first. Run it in `tmux`; it takes several hours, about 2.5 h of that in the confound grid.
+
 | Stage | Command | Writes |
 |---|---|---|
 | 1. Extract features | `python probes/extract_features.py` | `data/features/{valid,test}/t*.pt`: 12 timesteps × 11 sites, mean-pooled. Also the labels file `labels.pt`, which every later stage reads. |
@@ -85,10 +87,12 @@ There is nothing to download:
 
 ### Stages
 
+**All stages in one command:** `./run_all.sh` runs stages 1–4 in order and stops at the first failure; `./run_all.sh 3` resumes from stage 3, and `SEEDS="0 1" ./run_all.sh` trains fewer seeds. Training output goes to `results/train_seed<s>.log`, the other stages log to `logs/` (gitignored), and `logs/run_all.log` gets one line per stage with its duration. Activate the venv first. With 5 seeds it takes about 2.5 h on the CPU.
+
 | Stage | Command | Writes |
 |---|---|---|
 | 1. Dataset | `python -m dataset.make_dataset` (about 25 s) | `data/trainGPT.npz`, `valGPT_trainProbe.npz` (LM val and probe train), `testGPT.npz`, `valProbe.npz` and `testProbe.npz` |
-| 2. Train the GPTs | `for s in 0 1 2 3 4; do python -u training/train_gpt.py --seed $s > results/train_seed$s.log 2>&1; done` (about 17 min per seed) | `models/model_32dim_4heads/seed<s>/GPT_<e>epochs.npz` for epochs 0–6 (epoch 0 is the untrained network), plus `results/lm_by_epoch_seed<s>.csv` |
+| 2. Train the GPTs | `mkdir -p results; for s in 0 1 2 3 4; do python -u training/train_gpt.py --seed $s > results/train_seed$s.log 2>&1; done` (about 17 min per seed) | `models/model_32dim_4heads/seed<s>/GPT_<e>epochs.npz` for epochs 0–6 (epoch 0 is the untrained network), plus `results/lm_by_epoch_seed<s>.csv` |
 | 3. Probe every checkpoint | `python -u experiments/probe_epochs.py` (about 10.5 min per seed) | `results/probe_by_epoch.csv`: the normal, mismatch, rest, nonce and control probes for every seed × epoch × layer. Also merges the per-seed LM files into `results/lm_by_epoch.csv`. |
 | 4. Figures | `python experiments/analyze_epochs.py` | `results/plots/` figures A–G and the control-task appendix (PDF and PNG), plus `results/headline_epochs.csv` |
 
@@ -113,28 +117,28 @@ python experiments/nonce.py --seed 0 --epoch 1
 
 Each row is one figure, or one family of figures with a file per attribute or pair (`<attribute>` / `<target>` in the name). Paths are relative to each experiment folder. **Reads** lists everything the script loads to draw that figure.
 
+Every plot is saved twice, as a vector PDF for the report and as a PNG preview next to it (`common/plot_style.py`, `saveFigure`). The PDFs carry no creation date, so rerunning a script on unchanged inputs leaves them byte-identical. The one exception is the `conflict_<target>` label-check grids: they are CelebA photos, so they are PNG only.
+
 ### Diffusion (`diffusion_experiments/`)
 
 | Figure | Script | Reads |
 |---|---|---|
-| `results/plots/heatmap_<attribute>.png` (8): probe accuracy, timestep × site | `experiments/analyze_grid.py` | `results/probe_grid.csv` |
-| `results/plots/slices_by_timestep.png` | `experiments/analyze_grid.py` | `results/probe_grid.csv` |
-| `results/plots/slices_by_site.png` | `experiments/analyze_grid.py` | `results/probe_grid.csv` |
-| `results/plots/gain_<attribute>.png` (8): gain over the baselines | `experiments/analyze_baselines.py` | `results/probe_grid.csv`, `probe_grid_random.csv`, `probe_grid_pixels.csv` |
-| `results/plots/baselines_<attribute>.png` (8) | `experiments/analyze_baselines.py` | `results/probe_grid.csv`, `probe_grid_random.csv`, `probe_grid_pixels.csv` |
-| `results/plots/site_profile.png` | `experiments/analyze_baselines.py` | `results/probe_grid.csv`, `probe_grid_random.csv`, `probe_grid_random_seed1.csv` |
-| `results/plots/attribute_correlogram.png` | `probes/attribute_correlation.py` | no CSV: CelebA labels from `data/features/{valid,test}/labels.pt` (stage 1) |
-| `results/plots/attribute_pair_selection.png` | `probes/attribute_correlation.py` | no CSV: `labels.pt`, as above |
-| `results/confound/gap_<target>.png` (5) | `experiments/analyze_confound.py` | `results/confound_grid.csv` |
-| `results/confound/accuracy_<target>.png` (5) | `experiments/analyze_confound.py` | `results/confound_grid.csv`, `confound_grid_pixels.csv` |
-| `results/confound/overlap_<target>.png` (5) | `experiments/analyze_confound.py` | `results/confound_grid.csv` |
+| `results/plots/heatmap_<attribute>.pdf` (8): probe accuracy, timestep × site | `experiments/analyze_grid.py` | `results/probe_grid.csv` |
+| `results/plots/slices_by_timestep.pdf` | `experiments/analyze_grid.py` | `results/probe_grid.csv` |
+| `results/plots/slices_by_site.pdf` | `experiments/analyze_grid.py` | `results/probe_grid.csv` |
+| `results/plots/gain_<attribute>.pdf` (8): gain over the baselines | `experiments/analyze_baselines.py` | `results/probe_grid.csv`, `probe_grid_random.csv`, `probe_grid_pixels.csv` |
+| `results/plots/baselines_<attribute>.pdf` (8) | `experiments/analyze_baselines.py` | `results/probe_grid.csv`, `probe_grid_random.csv`, `probe_grid_pixels.csv` |
+| `results/plots/site_profile.pdf` | `experiments/analyze_baselines.py` | `results/probe_grid.csv`, `probe_grid_random.csv`, `probe_grid_random_seed1.csv` |
+| `results/plots/attribute_correlogram.pdf` | `probes/attribute_correlation.py` | no CSV: CelebA labels from `data/features/{valid,test}/labels.pt` (stage 1) |
+| `results/plots/attribute_pair_selection.pdf` | `probes/attribute_correlation.py` | no CSV: `labels.pt`, as above |
+| `results/confound/gap_<target>.pdf` (5) | `experiments/analyze_confound.py` | `results/confound_grid.csv` |
+| `results/confound/accuracy_<target>.pdf` (5) | `experiments/analyze_confound.py` | `results/confound_grid.csv`, `confound_grid_pixels.csv` |
+| `results/confound/overlap_<target>.pdf` (5) | `experiments/analyze_confound.py` | `results/confound_grid.csv` |
 | `results/confound/conflict_<target>.png` (5): label check | `experiments/conflict_images.py` | no CSV: the CelebA images in `data/celeba/` and `labels.pt`; the test split is rebuilt in code |
 
 `analyze_baselines.py` also loads `probe_width64.csv` and `probe_heldout.csv`, but only for the checks it prints, so they don't affect any figure. It won't run without them.
 
 ### Transformer (`transformer_experiments/`)
-
-Every figure is saved as a vector PDF for the report and as a PNG preview.
 
 | Figure | Script | Reads |
 |---|---|---|

@@ -8,10 +8,12 @@ sys.path.insert(0, str(ROOT / "diffusion_model"))
 import csv
 
 import numpy as np
-import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap, Normalize
+from matplotlib.colors import Normalize
+
+# the repo root, for the figure style shared with the other experiments
+sys.path.insert(0, str(ROOT.parent))
+from common.plot_style import SURFACE, INK, SECONDARY_INK, GRIDLINE, AXIS, DIVERGING, saveFigure
 
 RESULTS_DIR = ROOT / "results"
 PLOTS_DIR = RESULTS_DIR / "plots"
@@ -26,27 +28,6 @@ LABEL_MIN_PHI = 0.15
 # correlations beyond this get the darkest color; few CelebA pairs exceed it
 COLOR_LIMIT = 0.6
 
-SURFACE = "#fcfcfb"
-INK = "#0b0b0b"
-SECONDARY_INK = "#52514e"
-GRIDLINE = "#e1e0d9"
-AXIS = "#c3c2b7"
-DIVERGING = LinearSegmentedColormap.from_list("divergingBlueRed", ["#1c5cab", "#86b6ef", "#f0efec", "#ec8a8a", "#b02a2a"])
-
-plt.rcParams.update({
-    "figure.facecolor": SURFACE,
-    "axes.facecolor": SURFACE,
-    "savefig.facecolor": SURFACE,
-    "font.family": "sans-serif",
-    "text.color": INK,
-    "axes.labelcolor": SECONDARY_INK,
-    "axes.edgecolor": AXIS,
-    "xtick.color": SECONDARY_INK,
-    "ytick.color": SECONDARY_INK,
-    "grid.color": GRIDLINE,
-    "axes.spines.top": False,
-    "axes.spines.right": False,
-})
 
 
 def correlationMatrix(attr):
@@ -117,8 +98,7 @@ def plotCorrelogram(phi, counts, names, order):
     ax.set_title(f"Circle size = images in the pair's rarest cell; faded = fewer than {MIN_CELL}",
                  loc="left", fontsize=10, color=SECONDARY_INK)
     fig.tight_layout()
-    fig.savefig(PLOTS_DIR / "attribute_correlogram.png", dpi=150)
-    plt.close(fig)
+    saveFigure(fig, PLOTS_DIR / "attribute_correlogram.png")
 
 
 def pairTable(phi, counts, names):
@@ -167,8 +147,7 @@ def plotSelection(pairs):
     ax.legend(frameon=False, loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2)
     fig.suptitle("Candidate pairs: strong correlation and enough images", x=0.01, ha="left", fontsize=14, fontweight="bold")
     fig.tight_layout()
-    fig.savefig(PLOTS_DIR / "attribute_pair_selection.png", dpi=150)
-    plt.close(fig)
+    saveFigure(fig, PLOTS_DIR / "attribute_pair_selection.png")
 
 
 def savePairs(pairs):

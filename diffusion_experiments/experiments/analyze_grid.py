@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 
 # colors and rcParams live in common/ so both halves' figures match; re-exported here for the other analyses
 from common.plot_style import (SURFACE, INK, SECONDARY_INK, GRIDLINE, AXIS, SERIES_COLORS, SERIES_MARKERS,
-                               SEQUENTIAL, DIVERGING)
+                               SEQUENTIAL, DIVERGING, saveFigure)
 
 from NoiseSchedule import cosineSchedule
 
@@ -72,8 +72,7 @@ def plotHeatmaps(attributes, sites, timesteps, accuracy):
         fig.colorbar(image, ax=ax, fraction=0.046, pad=0.02).outline.set_visible(False)
         fig.suptitle(attribute, x=0.01, ha="left", fontsize=14, fontweight="bold")
         fig.tight_layout()
-        fig.savefig(PLOTS_DIR / f"heatmap_{attribute}.png", dpi=150)
-        plt.close(fig)
+        saveFigure(fig, PLOTS_DIR / f"heatmap_{attribute}.png")
 
 
 def _plotAttributeLines(ax, attributes, x, valuesOf):
@@ -104,8 +103,7 @@ def plotTimestepSlices(attributes, sites, timesteps, accuracy):
     fig.suptitle("Accuracy by site at fixed timesteps", x=0.01, ha="left", fontsize=14, fontweight="bold")
     _addLegend(fig, axes[0][0], len(attributes))
     fig.tight_layout(rect=(0, 0.08, 1, 1))
-    fig.savefig(PLOTS_DIR / "slices_by_timestep.png", dpi=150)
-    plt.close(fig)
+    saveFigure(fig, PLOTS_DIR / "slices_by_timestep.png")
 
 
 def plotSiteSlices(attributes, sites, timesteps, accuracy):
@@ -127,8 +125,7 @@ def plotSiteSlices(attributes, sites, timesteps, accuracy):
     fig.suptitle("Accuracy by noise level at fixed sites", x=0.01, ha="left", fontsize=14, fontweight="bold")
     _addLegend(fig, axes[0], 4)
     fig.tight_layout(rect=(0, 0.12, 1, 1))
-    fig.savefig(PLOTS_DIR / "slices_by_site.png", dpi=150)
-    plt.close(fig)
+    saveFigure(fig, PLOTS_DIR / "slices_by_site.png")
 
 
 def emergencePoints(attributes, sites, timesteps, accuracy):

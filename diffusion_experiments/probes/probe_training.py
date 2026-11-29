@@ -123,6 +123,7 @@ class _Tee:
 if __name__ == "__main__":
     from contextlib import redirect_stdout
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    CHOICE_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(CHOICE_PATH, "w") as file, redirect_stdout(_Tee(sys.stdout, file)):
         print(f"device: {device.type}")
         features = loadFeatures(100)

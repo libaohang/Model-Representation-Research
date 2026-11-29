@@ -11,7 +11,7 @@ import math
 import numpy as np
 import matplotlib.pyplot as plt
 
-from experiments.analyze_grid import RESULTS_DIR, SURFACE, AXIS, SERIES_COLORS, DIVERGING, logSNR, drawHeatmap
+from experiments.analyze_grid import saveFigure, RESULTS_DIR, SURFACE, AXIS, SERIES_COLORS, DIVERGING, logSNR, drawHeatmap
 
 GRID_PATH = RESULTS_DIR / "confound_grid.csv"
 PIXEL_PATH = RESULTS_DIR / "confound_grid_pixels.csv"
@@ -132,8 +132,7 @@ def plotGapHeatmaps(grid):
         bar.outline.set_visible(False)
         bar.set_label("Aligned minus conflict accuracy")
         fig.suptitle(f"{pairName(pair)}: accuracy gap", x=0.01, ha="left", fontsize=14, fontweight="bold")
-        fig.savefig(OUT_DIR / f"gap_{pair[0]}.png", dpi=150)
-        plt.close(fig)
+        saveFigure(fig, OUT_DIR / f"gap_{pair[0]}.png")
 
 
 def plotAccuracyCurves(grid, pixels):
@@ -161,8 +160,7 @@ def plotAccuracyCurves(grid, pixels):
         ax.set_title(f"{COMPARE_SITE} (network) and {PIXEL_SITE} (pixels); shading = 95% interval on conflict",
                      loc="left", fontsize=10)
         fig.suptitle(pairName(pair), x=0.01, ha="left", fontsize=14, fontweight="bold")
-        fig.savefig(OUT_DIR / f"accuracy_{pair[0]}.png", dpi=150)
-        plt.close(fig)
+        saveFigure(fig, OUT_DIR / f"accuracy_{pair[0]}.png")
 
 
 def plotOverlap(grid):
@@ -187,8 +185,7 @@ def plotOverlap(grid):
         byNoise.legend(frameon=False)
         fig.suptitle(f"{pairName(pair)}: direction overlap", x=0.01, ha="left", fontsize=14, fontweight="bold")
         fig.tight_layout()
-        fig.savefig(OUT_DIR / f"overlap_{pair[0]}.png", dpi=150)
-        plt.close(fig)
+        saveFigure(fig, OUT_DIR / f"overlap_{pair[0]}.png")
 
 
 def saveLayerTable(grid):
