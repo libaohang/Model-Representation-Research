@@ -8,67 +8,13 @@ sys.path.insert(0, str(ROOT / "diffusion_model"))
 sys.path.insert(0, str(ROOT.parent))
 
 import torch
-import torch.nn.functional as F
-from torch import nn
 
 from probes.probe_data import loadFeatures, makeProbeData
-# the linear probe lives in common/ so the transformer experiments run the same code; re-exported here for
-# probe_grid.py and confound_grid.py
+# the linear and MLP probes live in common/ so the transformer experiments run the same code; re-exported here
+# for probe_grid.py and confound_grid.py
 from common.linear_probe import LINEAR_L2S, _trainLinear, evaluate, trainSelectedLinear
-
-PROBE_WIDTHS = [32, 64, 128, 256]
-WEIGHT_DECAYS = [0.0, 1e-2, 1e-1, 1.0]
-
-MLP_EPOCHS = 60
-
-
-def makeProbe(inputDim, hiddenWidth=None):
-    if(hiddenWidth is None):
-        return nn.Linear(inputDim, 1)
-    return nn.Sequential(nn.Linear(inputDim, hiddenWidth), nn.GELU(), nn.Linear(hiddenWidth, 1))
-
-
-# fixed number of epochs with no early stopping, so every run gets the same budget
-def _trainMLP(probe, X, Y, weightDecay, epochs, batchSize, lr):
-    optimizer = torch.optim.AdamW(probe.parameters(), lr=lr, weight_decay=weightDecay)
-    n = X.size(0)
-    for _ in range(epochs):
-        indices = torch.randperm(n, device=X.device)
-        for start in range(0, n, batchSize):
-            batch = indices[start:start + batchSize]
-            loss = F.binary_cross_entropy_with_logits(probe(X[batch]).squeeze(1), Y[batch])
-            optimizer.zero_grad()
-            loss.backward()
-            optimizer.step()
-
-
-# one probe with one regularization value: the L2 penalty for the linear probe (hiddenWidth=None),
-# AdamW weight decay for the MLP
-def trainProbe(data, hiddenWidth=None, regularization=0.0, evalSplit="TEST", epochs=MLP_EPOCHS, batchSize=256, lr=1e-3, seed=0):
-    trainX, trainY = data["PROBE_TRAIN_X"], data["PROBE_TRAIN_Y"]
-
-    if(hiddenWidth is None):
-        probe = _trainLinear(trainX, trainY, regularization)
-    else:
-        torch.manual_seed(seed)
-        probe = makeProbe(trainX.size(1), hiddenWidth).to(trainX.device)
-        _trainMLP(probe, trainX, trainY, regularization, epochs, batchSize, lr)
-
-    trainAcc = evaluate(probe, trainX, trainY)
-    evalAcc = evaluate(probe, data[f"PROBE_{evalSplit}_X"], data[f"PROBE_{evalSplit}_Y"])
-
-    return {
-        "evalAcc": evalAcc,
-        "trainAcc": trainAcc,
-        # accuracy the probe gains on images it was trained on: its memorization
-        "gap": trainAcc - evalAcc,
-        "nTrain": trainX.size(0),
-        "regularization": regularization,
-    }
-
-
-def _probeName(hiddenWidth):
-    return "linear" if hiddenWidth is None else f"mlp{hiddenWidth}"
+from common.mlp_probe import PROBE_WIDTHS, WEIGHT_DECAYS, MLP_EPOCHS, makeProbe, _trainMLP, trainProbe
+from common.mlp_probe import probeName as _probeName
 
 
 HEADER = f"{'Site':<6} {'Probe':<8} {'reg':>6} {'trainAcc':>9} {'valAcc':>8} {'gap':>8}"
