@@ -2,7 +2,7 @@
 # Runs every transformer stage in the README's order and stops at the first failure.
 #
 #   ./run_all.sh          all stages
-#   ./run_all.sh 3        resume from stage 3 (1 dataset, 2 train the GPTs, 3 probes, 4 figures)
+#   ./run_all.sh 4        resume from stage 4 (1 dataset, 2 train the GPTs, 3 probe choice, 4 probes, 5 figures)
 #   SEEDS="0 1" ./run_all.sh    train fewer seeds (probe_epochs.py uses every seed it finds)
 #
 # Uses the `python` on PATH (activate the venv first) or $PYTHON. Training output goes to results/train_seed<s>.log,
@@ -25,15 +25,23 @@ stage2() {
         "$PYTHON" -u training/train_gpt.py --seed "$s" > "results/train_seed$s.log" 2>&1 || return 1
     done
 }
+# linear vs MLP pilot on seed 0, epoch 1 (about 32 min); nothing reads its output, so it is skipped without seed 0
+stage3() {
+    if [[ ! -f models/model_32dim_4heads/seed0/GPT_1epochs.npz ]]; then
+        echo "    skipped: seed 0 is not trained"
+        return 0
+    fi
+    "$PYTHON" -u probes/probe_choice.py --seed 0 --epoch 1 > logs/3_probe_choice.log 2>&1
+}
 # about 10.5 min per seed
-stage3() { "$PYTHON" -u experiments/probe_epochs.py > logs/3_probes.log 2>&1; }
-stage4() { "$PYTHON" -u experiments/analyze_epochs.py > logs/4_figures.log 2>&1; }
-NAMES=("dataset" "train the GPTs (seeds: $SEEDS)" "probe every checkpoint" "figures")
+stage4() { "$PYTHON" -u experiments/probe_epochs.py > logs/4_probes.log 2>&1; }
+stage5() { "$PYTHON" -u experiments/analyze_epochs.py > logs/5_figures.log 2>&1; }
+NAMES=("dataset" "train the GPTs (seeds: $SEEDS)" "probe choice (linear vs MLP)" "probe every checkpoint" "figures")
 
 mkdir -p logs results
-for n in 1 2 3 4; do
+for n in 1 2 3 4 5; do
     (( n < START )) && continue
-    echo "[$(date "+%F %T")] stage $n/4: ${NAMES[$((n - 1))]}" | tee -a logs/run_all.log
+    echo "[$(date "+%F %T")] stage $n/5: ${NAMES[$((n - 1))]}" | tee -a logs/run_all.log
     began=$SECONDS
     if ! "stage$n"; then
         echo "[$(date "+%F %T")] stage $n FAILED; see its log above or in logs/" | tee -a logs/run_all.log

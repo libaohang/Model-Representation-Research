@@ -6,7 +6,7 @@ Two models are probed with linear probes:
 - **Diffusion:** a DDPM U-Net trained on CelebA 64×64, probed for face attributes at 11 sites and 12 noise levels (`diffusion_experiments/`).
 - **Transformer:** a 4-layer, 32-dimensional GPT trained on synthetic subject–verb agreement sentences, probed for subject number at every layer and training epoch (`transformer_experiments/`).
 
-Both halves use the same probe, an L-BFGS logistic regression with L2 chosen on probe val (`common/linear_probe.py`), and the same figure style (`common/plot_style.py`). A difference between the two models therefore comes from the models, not from how they were probed.
+Both halves use the same probe, an L-BFGS logistic regression with L2 chosen on probe val (`common/linear_probe.py`), and the same figure style (`common/plot_style.py`). A difference between the two models therefore comes from the models, not from how they were probed. The MLP probes that each half's probe-choice pilot compares against the linear probe are shared too (`common/mlp_probe.py`).
 
 Every result CSV and figure is committed under each folder's `results/`. Data, extracted features and checkpoints are not (they are gitignored). So there are two ways to reproduce:
 
@@ -87,14 +87,15 @@ There is nothing to download:
 
 ### Stages
 
-**All stages in one command:** `./run_all.sh` runs stages 1–4 in order and stops at the first failure; `./run_all.sh 3` resumes from stage 3, and `SEEDS="0 1" ./run_all.sh` trains fewer seeds. Training output goes to `results/train_seed<s>.log`, the other stages log to `logs/` (gitignored), and `logs/run_all.log` gets one line per stage with its duration. Activate the venv first. With 5 seeds it takes about 2.5 h on the CPU.
+**All stages in one command:** `./run_all.sh` runs stages 1–5 in order and stops at the first failure; `./run_all.sh 4` resumes from stage 4, and `SEEDS="0 1" ./run_all.sh` trains fewer seeds. Training output goes to `results/train_seed<s>.log`, the other stages log to `logs/` (gitignored), and `logs/run_all.log` gets one line per stage with its duration. Activate the venv first. With 5 seeds it takes about 3 h on the CPU, about 32 min of that in the probe-choice pilot.
 
 | Stage | Command | Writes |
 |---|---|---|
 | 1. Dataset | `python -m dataset.make_dataset` (about 25 s) | `data/trainGPT.npz`, `valGPT_trainProbe.npz` (LM val and probe train), `testGPT.npz`, `valProbe.npz` and `testProbe.npz` |
 | 2. Train the GPTs | `mkdir -p results; for s in 0 1 2 3 4; do python -u training/train_gpt.py --seed $s > results/train_seed$s.log 2>&1; done` (about 17 min per seed) | `models/model_32dim_4heads/seed<s>/GPT_<e>epochs.npz` for epochs 0–6 (epoch 0 is the untrained network), plus `results/lm_by_epoch_seed<s>.csv` |
-| 3. Probe every checkpoint | `python -u experiments/probe_epochs.py` (about 10.5 min per seed) | `results/probe_by_epoch.csv`: the normal, mismatch, rest, nonce and control probes for every seed × epoch × layer. Also merges the per-seed LM files into `results/lm_by_epoch.csv`. |
-| 4. Figures | `python experiments/analyze_epochs.py` | `results/plots/` figures A–G and the control-task appendix (PDF and PNG), plus `results/headline_epochs.csv` |
+| 3. Probe choice (optional) | `python -u probes/probe_choice.py --seed 0 --epoch 1` (about 32 min on the CPU) | `results/probe_choice.txt`: linear probe against MLPs of width 32–256 at every layer, on the real labels and the control task, the reason the other stages use a linear probe. Needs seed 0 from stage 2; nothing reads its output, so `run_all.sh` skips it when seed 0 isn't trained. |
+| 4. Probe every checkpoint | `python -u experiments/probe_epochs.py` (about 10.5 min per seed) | `results/probe_by_epoch.csv`: the normal, mismatch, rest, nonce and control probes for every seed × epoch × layer. Also merges the per-seed LM files into `results/lm_by_epoch.csv`. |
+| 5. Figures | `python experiments/analyze_epochs.py` | `results/plots/` figures A–G and the control-task appendix (PDF and PNG), plus `results/headline_epochs.csv` |
 
 `--seed` sets the GPT's initialization and data order; the data split stays fixed. `probe_epochs.py` uses every `seed*` folder it finds, so you can train fewer seeds.
 
@@ -110,6 +111,7 @@ python experiments/nonce.py --seed 0 --epoch 1
 
 **Other files in `results/`:**
 
+- `probe_choice.txt`: the output of stage 3. Each probe's regularization is chosen on probe val; the summary table reports probe test accuracy and selectivity (real-task minus control-task test accuracy). Because every probe's train–val gap stays under 2 points here, the choice of the linear probe rests on selectivity, not on the gap used by the diffusion pilot.
 - `train_seed<s>.log`: the training output of stage 2. Its per-epoch numbers are also in `lm_by_epoch_seed<s>.csv`; only the log has the time per epoch and the final LM test-set numbers.
 - `lbfgs_seed0_epoch1.txt` and `adamw_reference_seed0_epoch1.txt`: the single-checkpoint tables for seed 0, epoch 1, with the current L-BFGS probe and with the AdamW probe these experiments used before. They show that the switch to L-BFGS doesn't lower probe val accuracy at any layer (the AdamW scripts reported val accuracy only). The AdamW scripts are no longer in the repo; they are the versions before commit `87f2421`. Both tables come from an earlier draw of the dataset: before commit `03585df`, `dataset/generate.py` picked some words in an order that changed with every Python process, so that draw can't be regenerated. They still compare the two probes on the same data, but their numbers don't match the other files in `results/`, which come from the fixed generator.
 
