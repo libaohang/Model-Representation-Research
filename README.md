@@ -130,7 +130,7 @@ Every plot is saved twice, as a vector PDF for the report and as a PNG preview n
 | `results/plots/slices_by_site.pdf` | `experiments/analyze_grid.py` | `results/probe_grid.csv` |
 | `results/plots/gain_<attribute>.pdf` (8): gain over the baselines | `experiments/analyze_baselines.py` | `results/probe_grid.csv`, `probe_grid_random.csv`, `probe_grid_pixels.csv` |
 | `results/plots/baselines_<attribute>.pdf` (8) | `experiments/analyze_baselines.py` | `results/probe_grid.csv`, `probe_grid_random.csv`, `probe_grid_pixels.csv` |
-| `results/plots/site_profile.pdf`: one attribute per row, stacked | `experiments/analyze_baselines.py` | `results/probe_grid.csv`, `probe_grid_random.csv`, `probe_grid_random_seed1.csv` |
+| `results/plots/site_profile.pdf`: two attributes per row | `experiments/analyze_baselines.py` | `results/probe_grid.csv`, `probe_grid_random.csv`, `probe_grid_random_seed1.csv` |
 | `results/plots/attribute_correlogram.pdf` | `probes/attribute_correlation.py` | no CSV: CelebA labels from `data/features/{valid,test}/labels.pt` (stage 1) |
 | `results/plots/attribute_pair_selection.pdf` | `probes/attribute_correlation.py` | no CSV: `labels.pt`, as above |
 | `results/confound/gap_<target>.pdf` (5) | `experiments/analyze_confound.py` | `results/confound_grid.csv` |

@@ -109,9 +109,11 @@ def plotBaselineCurves(attributes, sites, timesteps, trained, random, pixelCurve
 
 def plotSiteProfile(attributes, sites, timesteps, trained, random, seed1, seed1Timesteps):
     row, seed1Row = timesteps.index(CHECK_TIMESTEP), seed1Timesteps.index(CHECK_TIMESTEP)
-    # one attribute per row, stacked: each panel gets the full width, so the 11 site labels fit without rotating
-    fig, axes = plt.subplots(len(attributes), 1, figsize=(11, 2.4 * len(attributes)), sharex=True, sharey=True)
-    for ax, attribute in zip(axes, attributes):
+    # two attributes per row: each panel is wide enough for the 11 site labels without rotating them, and the
+    # figure stays short enough for one page
+    nRows = math.ceil(len(attributes) / 2)
+    fig, axes = plt.subplots(nRows, 2, figsize=(16, 2.8 * nRows + 0.8), sharex=True, sharey=True)
+    for ax, attribute in zip(axes.flat, attributes):
         _plotSourceLines(ax, range(len(sites)), {
             "trained": trained[attribute][row],
             "random weights": random[attribute][row],
@@ -121,13 +123,17 @@ def plotSiteProfile(attributes, sites, timesteps, trained, random, seed1, seed1T
         # sharex hides the labels on the upper panels; every panel keeps them so no row needs reading against the bottom
         ax.tick_params(axis="x", labelbottom=True)
         ax.set_title(attribute, loc="left", fontsize=12)
+    for ax in axes.flat[len(attributes):]:
+        ax.set_visible(False)
+    for ax in axes[:, 0]:
         ax.set_ylabel("Probe accuracy")
-    axes[-1].set_xlabel("Site (network order)")
-    fig.suptitle(f"Accuracy by site at t = {CHECK_TIMESTEP}: trained network against random weights", x=0.01, y=0.992, ha="left", va="center", fontsize=14, fontweight="bold")
-    handles, labels = axes[0].get_legend_handles_labels()
-    # the legend sits under the title: in a figure this tall, a legend at the bottom is read last
-    fig.legend(handles, labels, loc="center left", bbox_to_anchor=(0.003, 0.979), ncol=len(labels), frameon=False, fontsize=11)
-    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    for ax in axes[-1]:
+        ax.set_xlabel("Site (network order)")
+    fig.suptitle(f"Accuracy by site at t = {CHECK_TIMESTEP}: trained network against random weights", x=0.01, y=0.985, ha="left", va="center", fontsize=14, fontweight="bold")
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    # the legend sits on the title's line, at the right
+    fig.legend(handles, labels, loc="center right", bbox_to_anchor=(0.995, 0.985), ncol=len(labels), frameon=False, fontsize=11)
+    fig.tight_layout(rect=(0, 0, 1, 0.975))
     saveFigure(fig, PLOTS_DIR / "site_profile.png")
 
 
