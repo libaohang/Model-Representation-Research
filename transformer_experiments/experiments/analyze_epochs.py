@@ -96,14 +96,19 @@ def bandCaption(n):
     return f"mean ± std over {n} GPT seed{'s' if n != 1 else ''}"
 
 
-def drawEpochLines(ax, table, epochs, headline, valuesFor):
+# rangeBand=True draws the band from the lowest to the highest seed instead of mean ± std. A log axis needs it: one
+# seed far above the others makes the std larger than the mean, and mean − std below zero cannot be drawn there;
+# the range stays positive and never reaches past a value a seed actually had
+def drawEpochLines(ax, table, epochs, headline, valuesFor, rangeBand=False):
     for epoch in epochs:
         values = valuesFor(epoch)
         mean, std = values.mean(axis=0), values.std(axis=0)
+        center = mean
+        low, high = (values.min(axis=0), values.max(axis=0)) if rangeBand else (mean - std, mean + std)
         style = epochStyle(epoch, table.epochs, headline)
         label = f"epoch {epoch}" + (" (random)" if epoch == 0 else " (headline)" if epoch == headline else "")
-        ax.plot(table.layers, mean, marker="o", markersize=3, label=label, **style)
-        ax.fill_between(table.layers, mean - std, mean + std, color=style["color"], alpha=0.15, linewidth=0)
+        ax.plot(table.layers, center, marker="o", markersize=3, label=label, **style)
+        ax.fill_between(table.layers, low, high, color=style["color"], alpha=0.15, linewidth=0)
     ax.set_xticks(table.layers)
     ax.set_xlabel("Layer (0 = embeddings)")
     ax.grid(axis="y", linewidth=0.6)
@@ -118,7 +123,8 @@ def figureA(table, epochs, headline):
     fig, (accAx, lossAx) = plt.subplots(1, 2, figsize=(FULL_WIDTH, 2.6))
     drawEpochLines(accAx, table, epochs, headline, lambda e: table.values("normal", "testAcc", e))
     # log loss from the probe at one fixed L2: with the val-chosen L2 it mostly shows which penalty won a tie at 100%
-    drawEpochLines(lossAx, table, epochs, headline, lambda e: table.values("normal", "logLossFixedL2", e))
+    drawEpochLines(lossAx, table, epochs, headline, lambda e: table.values("normal", "logLossFixedL2", e),
+                   rangeBand=True)
     accAx.set_ylabel("Probe test accuracy")
     accAx.axhline(0.5, color=AXIS, linewidth=0.8, linestyle=":")
     lossAx.set_ylabel(f"Probe test log loss (L2 = {FIXED_L2:g})")
@@ -126,7 +132,8 @@ def figureA(table, epochs, headline):
     accAx.set_title("Subject number from the pre-verb state", loc="left")
     lossAx.set_title("Log loss keeps separating layers at 100% accuracy", loc="left")
     lossAx.legend(frameon=False, loc="center left", bbox_to_anchor=(1.0, 0.5))
-    fig.text(0.0, -0.04, f"Band: {bandCaption(len(table.seeds))}.", fontsize=7, color=SECONDARY_INK)
+    fig.text(0.0, -0.04, f"Accuracy: {bandCaption(len(table.seeds))}. Log loss: mean, band from the lowest to the "
+             f"highest seed, so it stays positive on the log axis.", fontsize=7, color=SECONDARY_INK)
     fig.tight_layout()
     save(fig, "A_layer_curves")
 
@@ -223,8 +230,9 @@ def figureControl(table, epochs, headline):
 # E-G: two probe conditions at each seed's headline epoch, accuracy on the left axis and margin on the right.
 # The margin comes from the probe at FIXED_L2: with the val-chosen L2, ties at 100% val accuracy go to the strongest
 # penalty and shrink the margin at the top layers, which would look like those layers lose information
-def figureHeadlinePair(table, epochBySeed, conditions, title, name):
-    fig, accAx = plt.subplots(figsize=(ONE_COLUMN, 2.9))
+# wide=True fills the full text width, with the legend in one row below the plot
+def figureHeadlinePair(table, epochBySeed, conditions, title, name, wide=False):
+    fig, accAx = plt.subplots(figsize=(FULL_WIDTH, 2.6) if wide else (ONE_COLUMN, 2.9))
     marginAx = accAx.twinx()
     marginTop = 0.0
     for (condition, label), color in zip(conditions, SERIES_COLORS):
@@ -256,8 +264,9 @@ def figureHeadlinePair(table, epochBySeed, conditions, title, name):
                 Line2D([], [], color=SECONDARY_INK, linestyle="--", marker="s", markersize=3,
                        markerfacecolor=SURFACE, label="margin")]
     epochs = sorted(set(epochBySeed.values()))
-    fig.legend(handles=handles, frameon=False, ncol=2, loc="upper center", bbox_to_anchor=(0.5, 0.02))
-    fig.text(0.0, -0.17, f"Each seed at its headline epoch ({', '.join(map(str, epochs))}); "
+    fig.legend(handles=handles, frameon=False, ncol=len(handles) if wide else 2, loc="upper center",
+               bbox_to_anchor=(0.5, 0.02))
+    fig.text(0.0, -0.13 if wide else -0.17, f"Each seed at its headline epoch ({', '.join(map(str, epochs))}); "
              f"band: {bandCaption(len(table.seeds))}.", fontsize=6.5, color=SECONDARY_INK)
     fig.tight_layout()
     save(fig, name)
@@ -273,9 +282,9 @@ def figureF(table, epochBySeed):
                        "Lexical identity: normal vs nonce", "F_normal_vs_nonce")
 
 
-def figureG(table, epochBySeed):
+def figureG(table, epochBySeed, wide=False):
     figureHeadlinePair(table, epochBySeed, [("normal", "subject number"), ("control", "control (random label per noun form)")],
-                       "Selectivity: subject number vs control", "G_normal_vs_control")
+                       "Selectivity: subject number vs control", "G_normal_vs_control" + ("_wide" if wide else ""), wide)
 
 
 if __name__ == "__main__":
@@ -292,4 +301,5 @@ if __name__ == "__main__":
     figureE(table, epochBySeed)
     figureF(table, epochBySeed)
     figureG(table, epochBySeed)
+    figureG(table, epochBySeed, wide=True)
     print(f"saved figures to {PLOTS_DIR.relative_to(ROOT)}")

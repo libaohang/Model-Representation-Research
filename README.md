@@ -95,7 +95,7 @@ There is nothing to download:
 | 2. Train the GPTs | `mkdir -p results; for s in 0 1 2 3 4; do python -u training/train_gpt.py --seed $s > results/train_seed$s.log 2>&1; done` (about 17 min per seed) | `models/model_32dim_4heads/seed<s>/GPT_<e>epochs.npz` for epochs 0–6 (epoch 0 is the untrained network), plus `results/lm_by_epoch_seed<s>.csv` |
 | 3. Probe choice (optional) | `python -u probes/probe_choice.py --seed 0 --epoch 1` (about 32 min on the CPU) | `results/probe_choice.txt`: linear probe against MLPs of width 32–256 at every layer, on the real labels and the control task, the reason the other stages use a linear probe. Needs seed 0 from stage 2; nothing reads its output, so `run_all.sh` skips it when seed 0 isn't trained. |
 | 4. Probe every checkpoint | `python -u experiments/probe_epochs.py` (about 10.5 min per seed) | `results/probe_by_epoch.csv`: the normal, mismatch, rest, nonce and control probes for every seed × epoch × layer. Also merges the per-seed LM files into `results/lm_by_epoch.csv`. |
-| 5. Figures | `python experiments/analyze_epochs.py` | `results/plots/` figures A–G and the control-task appendix (PDF and PNG), plus `results/headline_epochs.csv` |
+| 5. Figures | `python experiments/analyze_epochs.py` | `results/plots/` figures A–G, a full-width copy of G and the control-task appendix (PDF and PNG), plus `results/headline_epochs.csv` |
 
 `--seed` sets the GPT's initialization and data order; the data split stays fixed. `probe_epochs.py` uses every `seed*` folder it finds, so you can train fewer seeds.
 
@@ -130,7 +130,7 @@ Every plot is saved twice, as a vector PDF for the report and as a PNG preview n
 | `results/plots/slices_by_site.pdf` | `experiments/analyze_grid.py` | `results/probe_grid.csv` |
 | `results/plots/gain_<attribute>.pdf` (8): gain over the baselines | `experiments/analyze_baselines.py` | `results/probe_grid.csv`, `probe_grid_random.csv`, `probe_grid_pixels.csv` |
 | `results/plots/baselines_<attribute>.pdf` (8) | `experiments/analyze_baselines.py` | `results/probe_grid.csv`, `probe_grid_random.csv`, `probe_grid_pixels.csv` |
-| `results/plots/site_profile.pdf` | `experiments/analyze_baselines.py` | `results/probe_grid.csv`, `probe_grid_random.csv`, `probe_grid_random_seed1.csv` |
+| `results/plots/site_profile.pdf`: one attribute per row, stacked | `experiments/analyze_baselines.py` | `results/probe_grid.csv`, `probe_grid_random.csv`, `probe_grid_random_seed1.csv` |
 | `results/plots/attribute_correlogram.pdf` | `probes/attribute_correlation.py` | no CSV: CelebA labels from `data/features/{valid,test}/labels.pt` (stage 1) |
 | `results/plots/attribute_pair_selection.pdf` | `probes/attribute_correlation.py` | no CSV: `labels.pt`, as above |
 | `results/confound/gap_<target>.pdf` (5) | `experiments/analyze_confound.py` | `results/confound_grid.csv` |
@@ -144,11 +144,12 @@ Every plot is saved twice, as a vector PDF for the report and as a PNG preview n
 
 | Figure | Script | Reads |
 |---|---|---|
-| `results/plots/A_layer_curves.pdf`: probe test accuracy and fixed-L2 log loss by layer, one line per epoch | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv` |
+| `results/plots/A_layer_curves.pdf`: probe test accuracy and fixed-L2 log loss by layer, one line per epoch; the log-loss band runs from the lowest to the highest seed, since mean − std goes below zero on its log axis | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv` |
 | `results/plots/B_epoch_layer_heatmap.pdf` | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv` |
 | `results/plots/C_attractor_nonce_gaps.pdf` | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv` |
 | `results/plots/D_lm_behaviour.pdf` | `experiments/analyze_epochs.py` | `results/lm_by_epoch.csv` |
 | `results/plots/E_attractor_mismatch_vs_rest.pdf`: last-attractor-mismatched vs rest, accuracy and fixed-L2 margin by layer, each seed at its headline epoch | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv`, `lm_by_epoch.csv` (for the headline epochs) |
 | `results/plots/F_normal_vs_nonce.pdf`: normal vs nonce, same layout as E | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv`, `lm_by_epoch.csv` |
 | `results/plots/G_normal_vs_control.pdf`: subject number vs the control task, same layout as E | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv`, `lm_by_epoch.csv` |
+| `results/plots/G_normal_vs_control_wide.pdf`: the same figure at full text width, legend in one row | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv`, `lm_by_epoch.csv` |
 | `results/plots/appendix_control_task.pdf` | `experiments/analyze_epochs.py` | `results/probe_by_epoch.csv` |
